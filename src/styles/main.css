@@ -334,7 +334,7 @@ body {
 
 .overlay-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 472px;
   padding: 28px 26px;
   text-align: center;
   background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
@@ -423,6 +423,11 @@ body {
   border-bottom-color: var(--outline);
 }
 
+.app[data-theme="danger"] .hud {
+  background: linear-gradient(180deg, #3b1d26, #18181b);
+  border-bottom-color: #ef4444;
+}
+
 .app[data-theme="factory"] .level-tag {
   background: #fef08a;
   color: #3d1f0e;
@@ -431,6 +436,11 @@ body {
 .app[data-theme="market"] .level-tag {
   background: #fce7f3;
   color: #9d174d;
+}
+
+.app[data-theme="danger"] .level-tag {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .menu-top-row {
@@ -459,9 +469,15 @@ body {
 
 .level-picker {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   margin: 0 0 14px;
+}
+
+@media (max-width: 440px) {
+  .level-picker {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .level-chip {

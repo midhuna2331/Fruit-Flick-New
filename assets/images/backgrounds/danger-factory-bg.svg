@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="foundryWall" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1f1621" />
+      <stop offset="52%" stop-color="#3b1d26" />
+      <stop offset="100%" stop-color="#5c1f1a" />
+    </linearGradient>
+    <radialGradient id="furnaceGlow" cx="50%" cy="100%" r="70%">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.58" />
+      <stop offset="45%" stop-color="#dc2626" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ironPipe" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#27272a" />
+      <stop offset="45%" stop-color="#52525b" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <pattern id="dangerStripe" width="38" height="22" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)">
+      <rect width="19" height="22" fill="#f59e0b" />
+      <rect x="19" width="19" height="22" fill="#18181b" />
+    </pattern>
+  </defs>
+
+  <!-- Charred steel & crimson smelter wall -->
+  <rect width="1280" height="720" fill="url(#foundryWall)" />
+
+  <!-- Subtle steel wall ribs -->
+  <g stroke="#140d14" stroke-width="5" opacity="0.65">
+    <line x1="160" y1="0" x2="160" y2="636" />
+    <line x1="320" y1="0" x2="320" y2="636" />
+    <line x1="480" y1="0" x2="480" y2="636" />
+    <line x1="640" y1="0" x2="640" y2="636" />
+    <line x1="800" y1="0" x2="800" y2="636" />
+    <line x1="960" y1="0" x2="960" y2="636" />
+    <line x1="1120" y1="0" x2="1120" y2="636" />
+  </g>
+
+  <!-- Glowing furnace core vents along lower wall -->
+  <rect x="0" y="340" width="1280" height="300" fill="url(#furnaceGlow)" />
+  <g stroke="#18181b" stroke-width="5">
+    <rect x="260" y="540" width="150" height="96" rx="14" fill="#ea580c" opacity="0.58" />
+    <rect x="565" y="540" width="150" height="96" rx="14" fill="#dc2626" opacity="0.62" />
+    <rect x="870" y="540" width="150" height="96" rx="14" fill="#ea580c" opacity="0.58" />
+  </g>
+  <!-- Iron furnace grates -->
+  <g stroke="#1f1621" stroke-width="6">
+    <line x1="295" y1="540" x2="295" y2="636" />
+    <line x1="335" y1="540" x2="335" y2="636" />
+    <line x1="375" y1="540" x2="375" y2="636" />
+    <line x1="600" y1="540" x2="600" y2="636" />
+    <line x1="640" y1="540" x2="640" y2="636" />
+    <line x1="680" y1="540" x2="680" y2="636" />
+    <line x1="905" y1="540" x2="905" y2="636" />
+    <line x1="945" y1="540" x2="945" y2="636" />
+    <line x1="985" y1="540" x2="985" y2="636" />
+  </g>
+
+  <!-- Heavy dark-iron vertical pipes & glowing pressure bands -->
+  <g stroke="#140d14" stroke-width="4.5">
+    <rect x="358" y="0" width="24" height="636" fill="url(#ironPipe)" />
+    <rect x="974" y="0" width="24" height="636" fill="url(#ironPipe)" />
+    <rect x="350" y="180" width="40" height="14" rx="4" fill="#ef4444" />
+    <rect x="350" y="380" width="40" height="14" rx="4" fill="#f59e0b" />
+    <rect x="966" y="150" width="40" height="14" rx="4" fill="#ef4444" />
+    <rect x="966" y="360" width="40" height="14" rx="4" fill="#f59e0b" />
+  </g>
+
+  <!-- Diagonal overhead structural girders -->
+  <g stroke="#18181b" stroke-width="6" opacity="0.5">
+    <line x1="0" y1="180" x2="210" y2="24" />
+    <line x1="1280" y1="180" x2="1070" y2="24" />
+  </g>
+
+  <!-- Upper industrial ceiling beam & caution stripe -->
+  <rect x="0" y="0" width="1280" height="26" fill="#27272a" stroke="#140d14" stroke-width="4" />
+  <rect x="0" y="20" width="1280" height="12" fill="url(#dangerStripe)" stroke="#140d14" stroke-width="2.5" />
+
+  <!-- Overhead siren housings (live light cones animated in renderer.js) -->
+  <g stroke="#140d14" stroke-width="3.5">
+    <rect x="308" y="30" width="44" height="20" rx="6" fill="#3f3f46" />
+    <circle cx="330" cy="48" r="10" fill="#ef4444" />
+    <rect x="928" y="30" width="44" height="20" rx="6" fill="#3f3f46" />
+    <circle cx="950" cy="48" r="10" fill="#ef4444" />
+  </g>
+
+  <!-- Heavy iron floor deck with bright hazard stripe trim -->
+  <rect x="0" y="636" width="1280" height="84" fill="#27272a" stroke="#140d14" stroke-width="5" />
+  <rect x="0" y="636" width="1280" height="20" fill="url(#dangerStripe)" stroke="#140d14" stroke-width="3.5" />
+
+  <!-- Floor rivets -->
+  <g fill="#52525b" stroke="#140d14" stroke-width="2">
+    <circle cx="70" cy="686" r="5" />
+    <circle cx="210" cy="686" r="5" />
+    <circle cx="350" cy="686" r="5" />
+    <circle cx="490" cy="686" r="5" />
+    <circle cx="630" cy="686" r="5" />
+    <circle cx="770" cy="686" r="5" />
+    <circle cx="910" cy="686" r="5" />
+    <circle cx="1050" cy="686" r="5" />
+    <circle cx="1190" cy="686" r="5" />
+  </g>
+</svg>

@@ -82,7 +82,8 @@ export class Renderer {
       onCustomRender,
     } = snapshot;
 
-    const isFactory = level.theme === 'factory';
+    const isDanger = level.theme === 'danger';
+    const isFactory = level.theme === 'factory' || isDanger;
     const isMarket = level.theme === 'market';
     this.configureContext();
 
@@ -98,11 +99,13 @@ export class Renderer {
 
     ctx.fillStyle = state.status === GameState.PLAYING
       ? 'rgba(255, 251, 235, 0.02)'
-      : isFactory
-        ? 'rgba(15, 23, 42, 0.24)'
-        : isMarket
-          ? 'rgba(61, 31, 14, 0.12)'
-          : 'rgba(61, 31, 14, 0.14)';
+      : isDanger
+        ? 'rgba(24, 12, 18, 0.34)'
+        : isFactory
+          ? 'rgba(15, 23, 42, 0.24)'
+          : isMarket
+            ? 'rgba(61, 31, 14, 0.12)'
+            : 'rgba(61, 31, 14, 0.14)';
     ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
 
     // 2. Virtual world space (1280 x 720 safe playfield) with micro screen shake
@@ -115,8 +118,11 @@ export class Renderer {
     }
     this.renderPlayfieldGuides(ctx, bounds, debug.enabled);
 
-    // Animated factory gears on the back wall
-    if (isFactory) {
+    // Animated factory gears on the back wall (+ embers, steam & sirens in Danger Factory)
+    if (isDanger) {
+      this.renderDangerBackgroundFx(ctx, viewport, worldTime);
+      this.renderFactoryGears(ctx, worldTime * 1.45);
+    } else if (isFactory) {
       this.renderFactoryGears(ctx, worldTime);
     }
 
@@ -296,6 +302,69 @@ export class Renderer {
     ctx.fillStyle = '#1e4e5f';
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  renderDangerBackgroundFx(ctx, viewport, time) {
+    const w = viewport.virtualWidth;
+    const h = viewport.virtualHeight;
+
+    ctx.save();
+
+    // 1. Pulsing overhead warning siren light cones
+    const sirens = [330, 950];
+    sirens.forEach((sx, idx) => {
+      const sweep = Math.sin(time * 2.4 + idx * Math.PI) * 0.42;
+      const pulse = 0.12 + (Math.sin(time * 5.2 + idx * 1.8) + 1) * 0.06;
+      ctx.save();
+      ctx.translate(sx, 48);
+      ctx.rotate(sweep);
+      ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-150, 520);
+      ctx.lineTo(150, 520);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Siren core flash
+      ctx.fillStyle = `rgba(254, 202, 202, ${0.4 + Math.abs(Math.sin(time * 5.2 + idx * 1.8)) * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(sx, 48, 12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 2. Soft rising steam wisps from furnace vents
+    const vents = [335, 640, 945];
+    for (let v = 0; v < vents.length; v += 1) {
+      for (let k = 0; k < 3; k += 1) {
+        const life = ((time * 0.35 + k * 0.33 + v * 0.17) % 1 + 1) % 1;
+        const px = vents[v] + Math.sin(time * 1.4 + k * 2.1 + v) * 24;
+        const py = 580 - life * 190;
+        const r = 20 + life * 34;
+        ctx.fillStyle = `rgba(254, 215, 170, ${(1 - life) * 0.08})`;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 3. Rising glowing ember motes across the arena
+    for (let i = 0; i < 22; i += 1) {
+      const seed = i * 73.13;
+      const life = ((time * (0.14 + (i % 5) * 0.03) + i * 0.19) % 1 + 1) % 1;
+      const ex = ((seed * 19) % w) + Math.sin(time * 1.6 + seed) * 22;
+      const ey = h - 90 - life * (h - 110);
+      const er = 2.2 + (i % 3) * 1.2;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(251, 146, 60, ${(1 - life) * 0.75})`
+        : `rgba(254, 240, 138, ${(1 - life) * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -1192,13 +1261,32 @@ export class Renderer {
     const img = this.assets?.get(obs.spriteKey);
 
     if (obs.type === 'hazard') {
-      // Subtle pulsing danger halo around spinning saw
-      const pulse = (Math.sin(time * 7) + 1) * 0.5;
+      // Subtle pulsing danger halo & warning triangle indicator around spinning saw
+      const pulse = (Math.sin(time * 7.5) + 1) * 0.5;
       ctx.save();
-      ctx.fillStyle = `rgba(239, 68, 68, ${0.14 + pulse * 0.14})`;
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.18 + pulse * 0.18})`;
       ctx.beginPath();
-      ctx.arc(x, y, obs.radius + 10 + pulse * 5, 0, Math.PI * 2);
+      ctx.arc(x, y, obs.radius + 11 + pulse * 6, 0, Math.PI * 2);
       ctx.fill();
+
+      // Tiny overhead hazard warning diamond/exclamation chip
+      const wy = y - obs.radius - 16 - pulse * 2;
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x, wy - 9);
+      ctx.lineTo(x + 9, wy + 7);
+      ctx.lineTo(x - 9, wy + 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = CARTOON_PALETTE.outline;
+      ctx.font = '900 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', x, wy + 2);
       ctx.restore();
 
       const size = obs.radius * 2.25;
