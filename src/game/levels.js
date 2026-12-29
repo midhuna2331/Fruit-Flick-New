@@ -1,14 +1,19 @@
 /**
  * Level definitions for Fruit Flick.
- * Start with the Fruit Garden Tutorial featuring apples, oranges,
- * two stationary matching baskets, 10 shots, and a 60-second timer.
+ * Level 1: Fruit Garden Tutorial — stationary matching Apple & Orange baskets.
+ * Level 2: Moving Fruit Factory — counter-moving conveyor rails, vertical
+ *          hydraulic lift basket, dual launch decks, and smart 3-fruit spawning.
  */
 export const TUTORIAL_LEVEL = Object.freeze({
   id: 'fruit-garden-tutorial',
+  order: 1,
   name: 'Fruit Garden Tutorial',
-  description: 'Match 5 fruits into their matching baskets!',
+  shortName: 'Garden Tutorial',
+  bgKey: 'bg:orchard',
+  theme: 'orchard',
+  description: 'Match 5 apples & oranges into their baskets in 10 shots & 60 seconds!',
   fruitTypes: ['apple', 'orange'],
-  // Balanced 10-shot queue: 5 apples and 5 oranges in an engaging order
+  spawnMode: 'queue',
   shotQueue: [
     'apple',
     'orange',
@@ -22,13 +27,18 @@ export const TUTORIAL_LEVEL = Object.freeze({
     'orange',
   ],
   maxShots: 10,
-  timeLimit: 60, // seconds
+  timeLimit: 60,
   targetMatches: 5,
   pointsPerMatch: 10,
   bankBonusPoints: 5,
+  movingBonusPoints: 0,
   timeBonusPerSecond: 1,
   shotBonusPerLeft: 5,
   launchAnchor: { x: 205, y: 500 },
+  launchPoints: [
+    { id: 'pad-meadow', label: 'LAUNCH', x: 205, y: 500, style: 'slingshot' },
+  ],
+  challenges: [],
   baskets: [
     {
       id: 'basket-apple',
@@ -40,6 +50,7 @@ export const TUTORIAL_LEVEL = Object.freeze({
       y: 582,
       width: 196,
       height: 114,
+      motion: null,
     },
     {
       id: 'basket-orange',
@@ -51,16 +62,179 @@ export const TUTORIAL_LEVEL = Object.freeze({
       y: 582,
       width: 196,
       height: 114,
+      motion: null,
     },
   ],
 });
 
+export const FACTORY_LEVEL = Object.freeze({
+  id: 'moving-fruit-factory',
+  order: 2,
+  name: 'Moving Fruit Factory',
+  shortName: 'Fruit Factory',
+  bgKey: 'bg:factory',
+  theme: 'factory',
+  description: 'Match 7 fruits into moving conveyor & lift baskets from 2 launch decks!',
+  fruitTypes: ['apple', 'orange', 'watermelon'],
+  spawnMode: 'balanced',
+  // Balanced weights favoring quick action while cycling all 3 factory fruits
+  spawnWeights: {
+    apple: 1.0,
+    orange: 1.0,
+    watermelon: 0.9,
+  },
+  maxShots: 12,
+  timeLimit: 75,
+  targetMatches: 7,
+  pointsPerMatch: 15,
+  bankBonusPoints: 10,
+  movingBonusPoints: 5,
+  timeBonusPerSecond: 1,
+  shotBonusPerLeft: 5,
+  launchAnchor: { x: 175, y: 516 },
+  launchPoints: [
+    { id: 'pad-lower', label: 'DECK A', x: 175, y: 516, style: 'factory-pad' },
+    { id: 'pad-upper', label: 'DECK B', x: 225, y: 342, style: 'factory-crane' },
+  ],
+  challenges: [
+    { id: 'moving', label: 'MOVING TRACKS', color: '#facc15' },
+    { id: 'pads', label: '2 LAUNCH DECKS', color: '#5eead4' },
+    { id: 'fruits', label: '3 FRUITS', color: '#fb7185' },
+  ],
+  baskets: [
+    {
+      id: 'factory-apple',
+      fruitType: 'apple',
+      label: 'APPLES',
+      accent: '#ef4444',
+      badgeBg: '#fee2e2',
+      x: 760,
+      y: 288,
+      width: 176,
+      height: 104,
+      motion: {
+        axis: 'x',
+        min: 585,
+        max: 955,
+        speed: 1.05, // rad / sec sinusoidal cycle
+        phase: 0,
+      },
+    },
+    {
+      id: 'factory-orange',
+      fruitType: 'orange',
+      label: 'ORANGES',
+      accent: '#f97316',
+      badgeBg: '#ffedd5',
+      x: 760,
+      y: 576,
+      width: 176,
+      height: 104,
+      motion: {
+        axis: 'x',
+        min: 545,
+        max: 945,
+        speed: 1.28,
+        phase: Math.PI, // counter-moving relative to upper rail
+      },
+    },
+    {
+      id: 'factory-watermelon',
+      fruitType: 'watermelon',
+      label: 'MELONS',
+      accent: '#e11d48',
+      badgeBg: '#ffe4e6',
+      x: 1146,
+      y: 410,
+      width: 168,
+      height: 100,
+      motion: {
+        axis: 'y',
+        min: 255,
+        max: 540,
+        speed: 0.98,
+        phase: Math.PI * 0.5,
+      },
+    },
+  ],
+});
+
+export const LEVELS = Object.freeze([TUTORIAL_LEVEL, FACTORY_LEVEL]);
+
+export function getLevelById(id) {
+  return LEVELS.find((lvl) => lvl.id === id) ?? TUTORIAL_LEVEL;
+}
+
+export function getNextLevel(currentId) {
+  const idx = LEVELS.findIndex((lvl) => lvl.id === currentId);
+  if (idx < 0 || idx + 1 >= LEVELS.length) return null;
+  return LEVELS[idx + 1];
+}
+
 /**
- * Returns the fruit key for a 0-based shot index in a level.
+ * Generates the fruit queue for a level run.
+ * - 'queue' mode returns the level's exact ordered shotQueue.
+ * - 'balanced' mode generates a fresh randomized queue that guarantees
+ *   every basket's fruit appears multiple times and prevents back-to-back repeats.
  */
-export function getShotFruit(level, shotIndex) {
-  if (Array.isArray(level.shotQueue) && level.shotQueue.length > 0) {
-    return level.shotQueue[shotIndex % level.shotQueue.length];
+export function buildShotQueue(level) {
+  if (level.spawnMode === 'queue' && Array.isArray(level.shotQueue) && level.shotQueue.length > 0) {
+    return [...level.shotQueue];
+  }
+
+  const types = level.fruitTypes || ['apple', 'orange'];
+  const count = level.maxShots || 10;
+  const weights = level.spawnWeights || {};
+  const queue = [];
+  const counts = Object.fromEntries(types.map((t) => [t, 0]));
+  const minEach = Math.min(2, Math.floor(count / types.length));
+
+  while (queue.length < count) {
+    const prev = queue.length > 0 ? queue[queue.length - 1] : null;
+    const remainingSlots = count - queue.length;
+    const needy = types.filter((t) => counts[t] < minEach && t !== prev);
+
+    let pool;
+    if (needy.length > 0 && remainingSlots <= types.reduce((s, t) => s + Math.max(0, minEach - counts[t]), 0) + 1) {
+      pool = needy;
+    } else {
+      const nonRepeat = types.filter((t) => t !== prev);
+      pool = nonRepeat.length > 0 ? nonRepeat : types;
+    }
+
+    let totalW = 0;
+    for (const t of pool) {
+      const base = weights[t] ?? 1;
+      const balanceBoost = 1 / (1 + counts[t] * 0.45);
+      totalW += base * balanceBoost;
+    }
+
+    let roll = Math.random() * totalW;
+    let pick = pool[0];
+    for (const t of pool) {
+      const base = weights[t] ?? 1;
+      const balanceBoost = 1 / (1 + counts[t] * 0.45);
+      roll -= base * balanceBoost;
+      if (roll <= 0) {
+        pick = t;
+        break;
+      }
+    }
+
+    queue.push(pick);
+    counts[pick] += 1;
+  }
+
+  return queue;
+}
+
+/**
+ * Returns the fruit key for a 0-based shot index in a level/queue.
+ */
+export function getShotFruit(level, shotIndex, activeQueue = null) {
+  const source = Array.isArray(activeQueue) && activeQueue.length > 0 ? activeQueue : level.shotQueue;
+  if (Array.isArray(source) && source.length > 0) {
+    return source[shotIndex % source.length];
   }
   const pool = level.fruitTypes || ['apple', 'orange'];
   return pool[shotIndex % pool.length];

@@ -1,4 +1,5 @@
 import { GameEngine } from './game/engine.js';
+import { getNextLevel } from './game/levels.js';
 import { GameState } from './game/state.js';
 
 const appEl = document.getElementById('app');
@@ -19,7 +20,12 @@ const overlays = {
   [GameState.GAME_OVER]: document.getElementById('overlay-gameover'),
 };
 
+const menuLevelTagEl = document.getElementById('menu-level-tag');
+const menuLevelDescEl = document.getElementById('menu-level-desc');
+const levelChipEls = Array.from(document.querySelectorAll('.level-chip'));
+
 const resultCardEl = document.getElementById('result-card');
+const resultTagEl = document.getElementById('result-tag');
 const resultTitleEl = document.getElementById('result-title');
 const resultSubtitleEl = document.getElementById('result-subtitle');
 const finalScoreEl = document.getElementById('final-score');
@@ -31,6 +37,7 @@ const startBtn = document.getElementById('start-btn');
 const resumeBtn = document.getElementById('resume-btn');
 const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
+const nextLevelBtn = document.getElementById('next-level-btn');
 const playAgainBtn = document.getElementById('play-again-btn');
 const gameOverMenuBtn = document.getElementById('gameover-menu-btn');
 
@@ -39,6 +46,17 @@ function formatClock(seconds) {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function syncLevelUi(level) {
+  appEl.dataset.theme = level.theme || 'orchard';
+  menuLevelTagEl.textContent = level.name;
+  menuLevelDescEl.textContent = level.description;
+  resultTagEl.textContent = level.name;
+
+  for (const chip of levelChipEls) {
+    chip.classList.toggle('active', chip.dataset.levelId === level.id);
+  }
 }
 
 function syncHud(data) {
@@ -54,6 +72,8 @@ function syncHud(data) {
 
 function syncResultOverlay(data) {
   const isWin = data.outcome === 'win';
+  const nextLevel = isWin ? getNextLevel(data.levelId) : null;
+
   resultCardEl.classList.toggle('win', isWin);
   resultCardEl.classList.toggle('lose', !isWin);
 
@@ -72,6 +92,18 @@ function syncResultOverlay(data) {
     resultSubtitleEl.textContent =
       `You matched ${data.matches}/${data.targetMatches} fruits. Give it another try!`;
     bonusNoteEl.classList.add('hidden');
+  }
+
+  if (nextLevel) {
+    nextLevelBtn.textContent = `Play ${nextLevel.shortName} →`;
+    nextLevelBtn.dataset.levelId = nextLevel.id;
+    nextLevelBtn.classList.remove('hidden');
+    playAgainBtn.classList.remove('btn-primary');
+    playAgainBtn.classList.add('btn-secondary');
+  } else {
+    nextLevelBtn.classList.add('hidden');
+    playAgainBtn.classList.remove('btn-secondary');
+    playAgainBtn.classList.add('btn-primary');
   }
 
   finalScoreEl.textContent = String(data.score);
@@ -103,6 +135,9 @@ const engine = new GameEngine({
   onHudChange(data) {
     syncHud(data);
   },
+  onLevelChange(level) {
+    syncLevelUi(level);
+  },
   onStateChange(nextState, _prevState, data) {
     syncOverlays(nextState, data);
   },
@@ -115,10 +150,21 @@ const engine = new GameEngine({
   },
 });
 
+for (const chip of levelChipEls) {
+  chip.addEventListener('click', () => {
+    engine.audio.play('button');
+    engine.selectLevel(chip.dataset.levelId, false);
+  });
+}
+
 startBtn.addEventListener('click', () => engine.start());
 resumeBtn.addEventListener('click', () => engine.resume());
 restartBtn.addEventListener('click', () => engine.restart());
 menuBtn.addEventListener('click', () => engine.returnToMenu());
+nextLevelBtn.addEventListener('click', () => {
+  const nextId = nextLevelBtn.dataset.levelId;
+  if (nextId) engine.selectLevel(nextId, true);
+});
 playAgainBtn.addEventListener('click', () => engine.restart());
 gameOverMenuBtn.addEventListener('click', () => engine.returnToMenu());
 pauseBtn.addEventListener('click', () => engine.togglePause());

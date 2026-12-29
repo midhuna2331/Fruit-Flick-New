@@ -1,7 +1,12 @@
 import { AssetManager, FRUIT_DEFS } from './assets.js';
 import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
-import { TUTORIAL_LEVEL, getShotFruit } from './levels.js';
+import {
+  TUTORIAL_LEVEL,
+  buildShotQueue,
+  getLevelById,
+  getShotFruit,
+} from './levels.js';
 import {
   DEFAULT_BOUNDS,
   PHYSICS,
@@ -24,11 +29,9 @@ const END_DELAY_AFTER_WIN = 0.72;
 const END_DELAY_AFTER_MISS = 0.55;
 
 /**
- * Core Fruit Flick engine running the Fruit Garden Tutorial:
- * - Responsive viewport scaling, cartoon sprites & Web Audio SFX
- * - Mouse/touch drag-to-aim slingshot with exact parabolic prediction
- * - Stationary matching Apple & Orange baskets with rim/wall/mouth collisions
- * - 10 shots, 60-second timer, scoring, bank bonuses, and win/lose conditions
+ * Core Fruit Flick engine supporting multiple distinct arenas:
+ * - Level 1: Fruit Garden Tutorial (orchard, stationary baskets)
+ * - Level 2: Moving Fruit Factory (industrial bg, moving conveyor/lift baskets, dual launch decks)
  */
 export class GameEngine {
   constructor({
@@ -39,6 +42,7 @@ export class GameEngine {
     onScoreChange,
     onHudChange,
     onStateChange,
+    onLevelChange,
     onDebugChange,
     onMuteChange,
     onAssetsProgress,
@@ -51,6 +55,7 @@ export class GameEngine {
       onScoreChange,
       onHudChange,
       onStateChange,
+      onLevelChange,
       onDebugChange,
       onMuteChange,
       onAssetsProgress,
@@ -63,11 +68,6 @@ export class GameEngine {
       right: virtualWidth - 24,
       top: DEFAULT_BOUNDS.top,
       ground: virtualHeight - 84,
-    };
-
-    this.launchAnchor = {
-      x: level.launchAnchor.x,
-      y: level.launchAnchor.y,
     };
 
     this.stateManager = new StateManager();
@@ -101,15 +101,19 @@ export class GameEngine {
       alpha: 0,
     };
 
-    // Tutorial entities
+    // Active arena state
     this.shotIndex = 0;
+    this.shotQueue = buildShotQueue(this.level);
+    this.activePadIndex = 0;
+    this.launchAnchor = this.getLaunchPoint(0);
     this.baskets = this.createBaskets();
-    this.fruit = this.createFruitBody(getShotFruit(this.level, 0));
+    this.fruit = this.createFruitBody(getShotFruit(this.level, 0, this.shotQueue));
     this.fruitMotionTrail = [];
     this.particles = [];
     this.popups = [];
-    this.pendingEnd = null; // { outcome, reason, timer }
+    this.pendingEnd = null;
     this.lastReportedSecond = level.timeLimit;
+    this.worldTime = 0;
 
     // Aiming state
     this.aim = {
@@ -137,26 +141,93 @@ export class GameEngine {
     return this.stateManager.data;
   }
 
+  get launchPoints() {
+    if (Array.isArray(this.level.launchPoints) && this.level.launchPoints.length > 0) {
+      return this.level.launchPoints;
+    }
+    return [{ id: 'pad-default', label: 'LAUNCH', ...this.level.launchAnchor, style: 'slingshot' }];
+  }
+
+  getLaunchPoint(shotIndex) {
+    const pts = this.launchPoints;
+    const pt = pts[shotIndex % pts.length];
+    return { x: pt.x, y: pt.y, id: pt.id, label: pt.label, style: pt.style };
+  }
+
   get nextFruitKey() {
     if (this.state.shotsLeft <= 1 && this.fruit.phase !== 'ready' && this.fruit.phase !== 'aiming') {
       return null;
     }
     const nextIdx = this.shotIndex + 1;
     if (nextIdx >= this.level.maxShots) return null;
-    return getShotFruit(this.level, nextIdx);
+    return getShotFruit(this.level, nextIdx, this.shotQueue);
+  }
+
+  get nextPadIndex() {
+    if (this.launchPoints.length <= 1) return -1;
+    return (this.shotIndex + 1) % this.launchPoints.length;
+  }
+
+  selectLevel(levelOrId, autoStart = false) {
+    const nextLevel = typeof levelOrId === 'string' ? getLevelById(levelOrId) : levelOrId;
+    this.level = nextLevel;
+    this.stateManager.resetRun(this.level);
+    this.resetRunEntities();
+    this.input.reset();
+    this.callbacks.onLevelChange?.(this.level);
+    this.notifyHud();
+
+    if (autoStart) {
+      this.start();
+    } else if (!this.stateManager.is(GameState.MENU)) {
+      this.stateManager.transition(GameState.MENU);
+    } else {
+      this.renderFrame();
+    }
   }
 
   createBaskets() {
     return this.level.baskets.map((def) => ({
       ...def,
+      baseX: def.x,
+      baseY: def.y,
       prevX: def.x,
       prevY: def.y,
+      vx: 0,
+      vy: 0,
       scaleX: 1,
       scaleY: 1,
       shakeTimer: 0,
       shakeDir: 1,
       highlight: 0,
     }));
+  }
+
+  updateBasketMotion(step, time) {
+    for (const b of this.baskets) {
+      b.prevX = b.x;
+      b.prevY = b.y;
+
+      if (b.motion) {
+        const { axis, min, max, speed, phase = 0 } = b.motion;
+        const mid = (min + max) * 0.5;
+        const amp = (max - min) * 0.5;
+        const pos = mid + Math.sin(time * speed + phase) * amp;
+
+        if (axis === 'x') {
+          b.vx = (pos - b.x) / Math.max(step, 1 / 120);
+          b.vy = 0;
+          b.x = pos;
+        } else if (axis === 'y') {
+          b.vy = (pos - b.y) / Math.max(step, 1 / 120);
+          b.vx = 0;
+          b.y = pos;
+        }
+      } else {
+        b.vx = 0;
+        b.vy = 0;
+      }
+    }
   }
 
   createFruitBody(fruitKey) {
@@ -182,6 +253,7 @@ export class GameEngine {
       flightTime: 0,
       respawnTimer: 0,
       caughtBasketId: null,
+      caughtOffsetX: 0,
       wrongBasketCooldown: 0,
     };
   }
@@ -195,7 +267,7 @@ export class GameEngine {
       color,
       scale,
       age: 0,
-      life: 1.05,
+      life: 1.08,
     });
   }
 
@@ -230,7 +302,10 @@ export class GameEngine {
     }
 
     this.shotIndex += 1;
-    const nextKey = getShotFruit(this.level, this.shotIndex);
+    this.activePadIndex = this.shotIndex % this.launchPoints.length;
+    this.launchAnchor = this.getLaunchPoint(this.shotIndex);
+
+    const nextKey = getShotFruit(this.level, this.shotIndex, this.shotQueue);
     this.fruit = this.createFruitBody(nextKey);
     this.fruitMotionTrail.length = 0;
     this.clearAim();
@@ -292,6 +367,7 @@ export class GameEngine {
     this.input.attach();
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
+    this.callbacks.onLevelChange?.(this.level);
     this.notifyHud();
     this.callbacks.onStateChange?.(this.state.status, null, this.state);
     this.callbacks.onDebugChange?.(this.debug.enabled);
@@ -329,13 +405,17 @@ export class GameEngine {
 
   resetRunEntities() {
     this.shotIndex = 0;
+    this.shotQueue = buildShotQueue(this.level);
+    this.activePadIndex = 0;
+    this.launchAnchor = this.getLaunchPoint(0);
     this.baskets = this.createBaskets();
-    this.fruit = this.createFruitBody(getShotFruit(this.level, 0));
+    this.fruit = this.createFruitBody(getShotFruit(this.level, 0, this.shotQueue));
     this.fruitMotionTrail.length = 0;
     this.particles.length = 0;
     this.popups.length = 0;
     this.pendingEnd = null;
     this.lastReportedSecond = this.level.timeLimit;
+    this.worldTime = 0;
     this.clearAim();
   }
 
@@ -588,6 +668,7 @@ export class GameEngine {
     f.wallBounces = 0;
     f.flightTime = 0;
     f.caughtBasketId = null;
+    f.caughtOffsetX = 0;
     f.wrongBasketCooldown = 0;
 
     f.scaleX = 1 + power * 0.28;
@@ -626,29 +707,32 @@ export class GameEngine {
 
       if (hit.type === 'mouth') {
         if (basket.fruitType === f.fruitKey) {
-          // Correct matching basket!
           const def = FRUIT_DEFS[f.fruitKey];
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
-          const pts = this.level.pointsPerMatch + bankBonus;
+          const movingBonus = basket.motion ? this.level.movingBonusPoints || 0 : 0;
+          const pts = this.level.pointsPerMatch + bankBonus + movingBonus;
 
           f.phase = 'caught';
           f.caughtBasketId = basket.id;
-          f.vx *= 0.16;
-          f.vy = Math.min(f.vy * 0.22, 110);
-          f.angularVel *= 0.28;
+          f.caughtOffsetX = clamp(f.x - basket.x, -basket.width * 0.22, basket.width * 0.22);
+          f.vx = basket.vx;
+          f.vy = Math.min(f.vy * 0.2, 100);
+          f.angularVel *= 0.25;
           f.respawnTimer = RESPAWN_AFTER_CAUGHT;
 
-          basket.scaleX = 1.15;
-          basket.scaleY = 0.87;
+          basket.scaleX = 1.16;
+          basket.scaleY = 0.86;
 
           this.stateManager.recordMatch(pts);
-          this.spawnParticles(f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 340);
+          this.spawnParticles(f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
+
+          const tag = bankBonus > 0 ? 'BANK!' : movingBonus > 0 ? 'NICE!' : 'MATCH!';
           this.spawnPopup(
-            bankBonus > 0 ? `+${pts} BANK!` : `+${pts} MATCH!`,
+            `+${pts} ${tag}`,
             basket.x,
-            basket.y - 78,
+            basket.y - 76,
             bankBonus > 0 ? '#fde047' : '#86efac',
-            bankBonus > 0 ? 1.18 : 1.05
+            bankBonus > 0 ? 1.18 : 1.06
           );
           this.audio.play('catch');
           this.notifyHud();
@@ -659,20 +743,20 @@ export class GameEngine {
           return true;
         }
 
-        // Wrong basket: reject with a gentle comic bounce & helpful tutorial hint
+        // Wrong basket rejection with clear guidance
         if (f.wrongBasketCooldown <= 0) {
           f.wrongBasketCooldown = 0.4;
           f.y = hit.mouthY - f.radius * 0.4;
           f.vy = -Math.max(260, Math.abs(f.vy) * 0.55);
-          f.vx = f.x < basket.x ? -180 : 180;
+          f.vx = f.x < basket.x ? -185 : 185;
           f.angularVel = f.vx * 0.01;
           f.scaleX = 1.24;
           f.scaleY = 0.78;
           basket.shakeTimer = 0.32;
           basket.shakeDir = f.vx >= 0 ? -1 : 1;
 
-          const needed = f.fruitKey === 'apple' ? 'APPLE BASKET!' : 'ORANGE BASKET!';
-          this.spawnPopup(`TRY ${needed}`, basket.x, basket.y - 82, '#fca5a5', 0.92);
+          const needed = `${(FRUIT_DEFS[f.fruitKey]?.label ?? f.fruitKey).toUpperCase()} BASKET!`;
+          this.spawnPopup(`TRY ${needed}`, basket.x, basket.y - 80, '#fca5a5', 0.9);
           this.spawnParticles(f.x, hit.mouthY, '#fca5a5', '#fff9eb', 8, 190);
           this.audio.play('miss');
         }
@@ -730,8 +814,11 @@ export class GameEngine {
 
       this.debug.alpha = this.accumulator / PHYSICS.FIXED_STEP;
     } else {
+      // Animate factory tracks & showcase subtly while on the Menu screen
       if (this.stateManager.is(GameState.MENU)) {
         this.state.elapsed += dt;
+        this.worldTime += dt;
+        this.updateBasketMotion(dt, this.worldTime);
       }
       this.debug.alpha = 1;
     }
@@ -745,8 +832,8 @@ export class GameEngine {
 
   fixedUpdate(step) {
     this.state.elapsed += step;
+    this.worldTime += step;
 
-    // 1. Handle delayed win/lose finish so animations finish cleanly
     if (this.pendingEnd) {
       this.pendingEnd.timer -= step;
       if (this.pendingEnd.timer <= 0) {
@@ -754,7 +841,6 @@ export class GameEngine {
         return;
       }
     } else {
-      // 2. Tick down 60-second round timer while round is active
       this.state.timeLeft = Math.max(0, this.state.timeLeft - step);
       const displaySecond = Math.ceil(this.state.timeLeft);
       if (displaySecond !== this.lastReportedSecond) {
@@ -770,10 +856,10 @@ export class GameEngine {
     const f = this.fruit;
     const relax = Math.min(1, step * 11);
 
-    // 3. Update stationary baskets (spring recovery, shake, target highlight)
+    // Move baskets along conveyor rails / hydraulic lifts
+    this.updateBasketMotion(step, this.worldTime);
+
     for (const b of this.baskets) {
-      b.prevX = b.x;
-      b.prevY = b.y;
       b.scaleX += (1 - b.scaleX) * relax;
       b.scaleY += (1 - b.scaleY) * relax;
       if (b.shakeTimer > 0) {
@@ -787,7 +873,6 @@ export class GameEngine {
       b.highlight += (targetHl - b.highlight) * Math.min(1, step * 7);
     }
 
-    // 4. Update active fruit
     f.scaleX += (1 - f.scaleX) * relax;
     f.scaleY += (1 - f.scaleY) * relax;
     if (f.wrongBasketCooldown > 0) {
@@ -829,7 +914,9 @@ export class GameEngine {
         }
         this.audio.play('bounce');
         if (result.surface === 'ground' && result.impactSpeed > 180) {
-          this.spawnParticles(f.x, this.bounds.ground - 4, '#4ade80', '#86efac', 6, 150);
+          const dustA = this.level.theme === 'factory' ? '#fde047' : '#4ade80';
+          const dustB = this.level.theme === 'factory' ? '#cbd5e1' : '#86efac';
+          this.spawnParticles(f.x, this.bounds.ground - 4, dustA, dustB, 6, 150);
         }
       }
 
@@ -840,12 +927,16 @@ export class GameEngine {
         f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
       }
     } else if (f.phase === 'caught') {
+      // Ride cleanly inside the moving basket cavity behind the front rim
       const targetBasket = this.baskets.find((b) => b.id === f.caughtBasketId) ?? this.baskets[0];
       f.prevX = f.x;
       f.prevY = f.y;
       f.prevRotation = f.rotation;
-      f.x += f.vx * step;
+      f.x = targetBasket.x + f.caughtOffsetX;
       f.y = Math.min(targetBasket.y + 8, f.y + f.vy * step);
+      if (targetBasket.motion?.axis === 'y') {
+        f.y = targetBasket.y + 2;
+      }
       f.vy = Math.min(f.vy + PHYSICS.GRAVITY * 0.45 * step, 140);
       f.rotation += f.angularVel * step;
       f.respawnTimer -= step;
@@ -863,7 +954,6 @@ export class GameEngine {
       }
     }
 
-    // 5. Age motion trail
     for (let i = this.fruitMotionTrail.length - 1; i >= 0; i -= 1) {
       this.fruitMotionTrail[i].age += step;
       if (this.fruitMotionTrail[i].age >= this.fruitMotionTrail[i].life) {
@@ -871,7 +961,6 @@ export class GameEngine {
       }
     }
 
-    // 6. Update particles
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
       p.age += step;
@@ -884,7 +973,6 @@ export class GameEngine {
       p.vy += 460 * step;
     }
 
-    // 7. Update floating feedback popups
     for (let i = this.popups.length - 1; i >= 0; i -= 1) {
       const pop = this.popups[i];
       pop.age += step;
@@ -901,17 +989,22 @@ export class GameEngine {
 
   renderFrame() {
     this.renderer.render({
+      level: this.level,
       state: this.state,
       input: this.input,
       fruit: this.fruit,
       nextFruitKey: this.nextFruitKey,
       fruitMotionTrail: this.fruitMotionTrail,
+      launchPoints: this.launchPoints,
+      activePadIndex: this.activePadIndex,
+      nextPadIndex: this.nextPadIndex,
       launchAnchor: this.launchAnchor,
       aim: this.aim,
       bounds: this.bounds,
       baskets: this.baskets,
       particles: this.particles,
       popups: this.popups,
+      worldTime: this.worldTime,
       debug: this.debug,
       alpha: this.debug.alpha,
       onCustomRender: this.callbacks.onRender,

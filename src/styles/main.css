@@ -277,6 +277,57 @@ body {
   color: var(--text-dark);
 }
 
+.app[data-theme="factory"] .hud {
+  background: linear-gradient(180deg, #334155, #1e293b);
+  border-bottom-color: #facc15;
+}
+
+.app[data-theme="factory"] .level-tag {
+  background: #fef08a;
+  color: #3d1f0e;
+}
+
+.level-picker {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.level-chip {
+  flex: 1;
+  max-width: 170px;
+  padding: 9px 12px;
+  border: 3px solid var(--outline);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(61, 31, 14, 0.28);
+  transition: transform 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.level-chip:hover {
+  background: #ffffff;
+}
+
+.level-chip.active {
+  background: #fef08a;
+  color: var(--text-dark);
+  box-shadow: 0 3px 0 var(--outline);
+}
+
+.level-chip:active {
+  transform: translateY(2px);
+}
+
+.hidden {
+  display: none !important;
+}
+
 .bonus-note {
   margin: 0 0 18px;
   font-size: 0.86rem;

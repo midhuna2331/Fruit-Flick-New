@@ -7,6 +7,7 @@ import watermelonUrl from '../../assets/images/fruits/watermelon.svg';
 import basketBackUrl from '../../assets/images/basket/basket-back.svg';
 import basketFrontUrl from '../../assets/images/basket/basket-front.svg';
 import orchardBgUrl from '../../assets/images/backgrounds/orchard-bg.svg';
+import factoryBgUrl from '../../assets/images/backgrounds/factory-bg.svg';
 
 /**
  * Consistent color palette & outline tokens shared across sprites and canvas FX.
@@ -98,6 +99,7 @@ export const SPRITE_MANIFEST = Object.freeze({
   'basket:back': basketBackUrl,
   'basket:front': basketFrontUrl,
   'bg:orchard': orchardBgUrl,
+  'bg:factory': factoryBgUrl,
 });
 
 function loadImage(src) {

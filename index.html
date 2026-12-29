@@ -6,13 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="description" content="Fruit Flick — Fruit Garden Tutorial." />
+    <meta name="description" content="Fruit Flick — Fruit Garden Tutorial & Moving Fruit Factory." />
     <title>Fruit Flick</title>
     <link rel="icon" type="image/svg+xml" href="./assets/images/favicon.svg" />
     <link rel="stylesheet" href="./src/styles/main.css" />
   </head>
   <body>
-    <div id="app" class="app" data-state="menu">
+    <div id="app" class="app" data-state="menu" data-theme="orchard">
       <header class="hud" aria-label="Game status">
         <div class="hud-stats">
           <div class="hud-pill">
@@ -79,12 +79,29 @@
         <!-- Menu Overlay -->
         <div id="overlay-menu" class="overlay" data-overlay="menu">
           <div class="overlay-card">
-            <div class="level-tag">Fruit Garden Tutorial</div>
+            <div class="level-tag" id="menu-level-tag">Fruit Garden Tutorial</div>
             <h1 class="title">Fruit Flick</h1>
-            <p class="subtitle">
-              Flick <strong>5 apples &amp; oranges</strong> into their matching baskets within
-              <strong>10 shots</strong> and <strong>60 seconds</strong>!
+            <p class="subtitle" id="menu-level-desc">
+              Match 5 apples &amp; oranges into their baskets in 10 shots &amp; 60 seconds!
             </p>
+
+            <div class="level-picker" role="group" aria-label="Choose arena">
+              <button
+                class="level-chip active"
+                type="button"
+                data-level-id="fruit-garden-tutorial"
+              >
+                1 · Garden
+              </button>
+              <button
+                class="level-chip"
+                type="button"
+                data-level-id="moving-fruit-factory"
+              >
+                2 · Factory
+              </button>
+            </div>
+
             <button id="start-btn" class="btn-primary" type="button">Play!</button>
             <p class="hint">Drag back to aim · Esc/right-click cancel · P pause · M sound</p>
           </div>
@@ -128,6 +145,7 @@
             <p class="bonus-note hidden" id="bonus-note"></p>
 
             <div class="button-row">
+              <button id="next-level-btn" class="btn-primary hidden" type="button">Next Level →</button>
               <button id="play-again-btn" class="btn-primary" type="button">Play Again</button>
               <button id="gameover-menu-btn" class="btn-secondary" type="button">Menu</button>
             </div>

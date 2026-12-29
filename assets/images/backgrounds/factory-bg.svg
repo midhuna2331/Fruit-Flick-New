@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wallGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e4e5f" />
+      <stop offset="52%" stop-color="#2b6b78" />
+      <stop offset="100%" stop-color="#1b3a44" />
+    </linearGradient>
+    <linearGradient id="windowGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="55%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#90e0ef" />
+    </linearGradient>
+    <linearGradient id="floorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748b" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+    <linearGradient id="pipeGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d97706" />
+      <stop offset="40%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="pipeTeal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4" />
+      <stop offset="50%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#115e59" />
+    </linearGradient>
+    <pattern id="hazardStripe" width="36" height="24" patternUnits="userSpaceOnUse" patternTransform="skewX(-28)">
+      <rect width="18" height="24" fill="#facc15" />
+      <rect x="18" width="18" height="24" fill="#3d1f0e" />
+    </pattern>
+  </defs>
+
+  <!-- Main teal industrial wall -->
+  <rect width="1280" height="720" fill="url(#wallGrad)" />
+
+  <!-- Subtle vertical wall paneling -->
+  <g stroke="#163b47" stroke-width="4" opacity="0.55">
+    <line x1="160" y1="0" x2="160" y2="636" />
+    <line x1="320" y1="0" x2="320" y2="636" />
+    <line x1="480" y1="0" x2="480" y2="636" />
+    <line x1="640" y1="0" x2="640" y2="636" />
+    <line x1="800" y1="0" x2="800" y2="636" />
+    <line x1="960" y1="0" x2="960" y2="636" />
+    <line x1="1120" y1="0" x2="1120" y2="636" />
+  </g>
+
+  <!-- Upper sunlit arched skylights -->
+  <g stroke="#3d1f0e" stroke-width="5">
+    <rect x="118" y="48" width="180" height="120" rx="22" fill="url(#windowGlow)" />
+    <rect x="550" y="48" width="180" height="120" rx="22" fill="url(#windowGlow)" />
+    <rect x="982" y="48" width="180" height="120" rx="22" fill="url(#windowGlow)" />
+  </g>
+  <!-- Window crossbars -->
+  <g stroke="#3d1f0e" stroke-width="4">
+    <line x1="208" y1="48" x2="208" y2="168" />
+    <line x1="118" y1="108" x2="298" y2="108" />
+    <line x1="640" y1="48" x2="640" y2="168" />
+    <line x1="550" y1="108" x2="730" y2="108" />
+    <line x1="1072" y1="48" x2="1072" y2="168" />
+    <line x1="982" y1="108" x2="1162" y2="108" />
+  </g>
+
+  <!-- Warm sunbeams streaming through skylights -->
+  <g fill="#fef9c3" opacity="0.11">
+    <polygon points="118,168 298,168 410,636 40,636" />
+    <polygon points="550,168 730,168 850,636 460,636" />
+    <polygon points="982,168 1162,168 1280,636 880,636" />
+  </g>
+
+  <!-- Decorative overhead brass & teal juice pipes -->
+  <g stroke="#3d1f0e" stroke-width="4.5" stroke-linejoin="round">
+    <rect x="-10" y="198" width="1300" height="22" fill="url(#pipeTeal)" />
+    <rect x="380" y="160" width="22" height="476" fill="url(#pipeGold)" />
+    <rect x="440" y="216" width="22" height="420" fill="url(#pipeTeal)" />
+    <!-- Pipe collars -->
+    <rect x="372" y="190" width="38" height="36" rx="6" fill="#fde047" />
+    <rect x="372" y="340" width="38" height="16" rx="4" fill="#fb923c" />
+    <rect x="372" y="490" width="38" height="16" rx="4" fill="#fb923c" />
+    <rect x="432" y="290" width="38" height="16" rx="4" fill="#5eead4" />
+    <rect x="432" y="450" width="38" height="16" rx="4" fill="#5eead4" />
+  </g>
+
+  <!-- Cute cartoon pressure gauge on left wall -->
+  <g transform="translate(390, 290)">
+    <circle cx="0" cy="0" r="24" fill="#fff9eb" stroke="#3d1f0e" stroke-width="4.5" />
+    <circle cx="0" cy="0" r="17" fill="none" stroke="#94a3b8" stroke-width="2" />
+    <path d="M-12 8 A14 14 0 1 1 12 8" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" />
+    <path d="M8 -10 A14 14 0 0 1 12 8" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" />
+    <line x1="0" y1="0" x2="10" y2="-9" stroke="#3d1f0e" stroke-width="3.5" stroke-linecap="round" />
+    <circle cx="0" cy="0" r="4" fill="#f97316" stroke="#3d1f0e" stroke-width="2" />
+  </g>
+
+  <!-- Decorative juice vats in far background -->
+  <g stroke="#3d1f0e" stroke-width="4.5" opacity="0.88">
+    <rect x="504" y="410" width="90" height="226" rx="22" fill="#dc2626" opacity="0.28" />
+    <rect x="504" y="410" width="90" height="44" rx="14" fill="#94a3b8" />
+    <rect x="650" y="425" width="90" height="211" rx="22" fill="#f97316" opacity="0.28" />
+    <rect x="650" y="425" width="90" height="44" rx="14" fill="#94a3b8" />
+  </g>
+
+  <!-- Steel ceiling beam & hanging lamps -->
+  <rect x="0" y="0" width="1280" height="28" fill="#475569" stroke="#3d1f0e" stroke-width="4.5" />
+  <g stroke="#3d1f0e" stroke-width="4">
+    <line x1="420" y1="28" x2="420" y2="74" />
+    <path d="M388 94 Q420 64 452 94 Z" fill="#fb923c" />
+    <circle cx="420" cy="96" r="10" fill="#fef08a" />
+
+    <line x1="860" y1="28" x2="860" y2="74" />
+    <path d="M828 94 Q860 64 892 94 Z" fill="#fb923c" />
+    <circle cx="860" cy="96" r="10" fill="#fef08a" />
+  </g>
+
+  <!-- Main factory concrete/steel deck -->
+  <rect x="0" y="636" width="1280" height="84" fill="url(#floorGrad)" stroke="#3d1f0e" stroke-width="5" />
+  <!-- Caution hazard stripe along top edge of floor -->
+  <rect x="0" y="636" width="1280" height="18" fill="url(#hazardStripe)" stroke="#3d1f0e" stroke-width="3.5" />
+
+  <!-- Subtle rivets along floor deck -->
+  <g fill="#94a3b8" stroke="#3d1f0e" stroke-width="2">
+    <circle cx="80" cy="686" r="5" />
+    <circle cx="240" cy="686" r="5" />
+    <circle cx="400" cy="686" r="5" />
+    <circle cx="560" cy="686" r="5" />
+    <circle cx="720" cy="686" r="5" />
+    <circle cx="880" cy="686" r="5" />
+    <circle cx="1040" cy="686" r="5" />
+    <circle cx="1200" cy="686" r="5" />
+  </g>
+</svg>
