@@ -7,7 +7,7 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
 1. **Fruit Garden Tutorial** (Sunny Orchard)
    - 5 apples & 5 oranges in a 10-shot queue, 60-second timer
    - 2 stationary matching baskets (**APPLES** & **ORANGES**)
-   - Match **5** fruits to win (`+10` match, `+5` bank bonus, time & shot bonuses)
+   - Match **5** fruits to win (`+100` correct, `-50` wrong basket, `+25` bank bonus, target score `500`)
 
 2. **Moving Fruit Factory** (Industrial Juice Factory)
    - Distinct cartoon factory background with skylights, brass pipes, spinning gears, and caution floor
@@ -17,16 +17,16 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Balanced randomized 3-fruit spawning (`apple`, `orange`, `watermelon`) with no back-to-back repeats
    - Visual challenge indicators (`SPEED 1.0×`, `PATROL`/`WAVE`/`PULSE`, `DECK 1/2`, `3 FRUITS`) and live basket motion chevrons
    - Adjustable speed / difficulty presets (**Normal `1.0×`**, **Fast `1.35×`**, **Turbo `1.7×`**) switching basket speed, obstacle patterns, and score multipliers
-   - Live **shot tracking pips** (match, miss, hazard, flying, pending), streak bonuses, and final accuracy %
-   - Match **5** fruits in **9 shots** & **55 seconds** (`+15` match, `+5` moving bonus, `+10` bank bonus, `+5 × streak`)
-   - **Objectives & Star Rewards**: 1★ Match 5 · 2★ Score `120+` or Accuracy `65%+` · 3★ Both — completing Level 2 automatically unlocks **Level 3**
+   - Live **shot tracking pips** (match, wrong, miss, hazard, flying, pending), streak bonuses, and final accuracy %
+   - Match **5** fruits in **9 shots** & **55 seconds** (`+100` correct, `-50` wrong basket, `+20` moving bonus, `+25` bank bonus, `+15 × streak`)
+   - **Objectives & Star Rewards**: 1★ Match 5 · 2★ Score `550+` or Accuracy `65%+` · 3★ Both — completing Level 2 automatically unlocks **Level 3**
 
 3. **Colorful Fruit Market** (Level 3 — unlocks after completing Level 2)
    - Festive sunlit town-square bazaar background with striped bunting, pastel shops, hanging lanterns & cobblestone plaza
    - Unique **center-stage bi-directional launch stand** (`PLAZA`) firing both **left and right**
    - 4 organized matching stall baskets under color-coded striped awnings: **APPLES** (`CLASSIC`), **ORANGES** (`BOUNCY`), **BERRIES / STRAWBERRIES** (`LIGHT`), and **BANANAS** (`SPIN`)
    - Patrolling overhead **SIGN** barrier (`x: 485..795`)
-   - Match **7** fruits in **12 shots** & **70 seconds** (`targetScore: 175`, `targetAccuracy: 70%`)
+   - Match **7** fruits in **12 shots** & **70 seconds** (`targetScore: 750`, `targetAccuracy: 70%`)
 
 ## Fruit Types & Physics Identities
 

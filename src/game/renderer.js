@@ -908,6 +908,40 @@ export class Renderer {
       ctx.restore();
     }
 
+    // Matching celebration aura pulse when a fruit is delivered correctly (+100)
+    if (basket.celebrateTimer > 0) {
+      const t = basket.celebrateTimer / 0.56;
+      ctx.save();
+      ctx.globalAlpha = t * 0.72;
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(
+        b.x,
+        b.y - 2,
+        b.width * (0.48 + (1 - t) * 0.2),
+        b.height * (0.48 + (1 - t) * 0.2),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rejection red warning ring & cross flash on incorrect basket (-50)
+    if (basket.rejectTimer > 0) {
+      const t = basket.rejectTimer / 0.46;
+      ctx.save();
+      ctx.globalAlpha = t * 0.8;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 2, b.width * 0.5, b.height * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Fruit emblem badge
     const badgeY = b.y + 16;
     const badgeR = 21;

@@ -8,6 +8,7 @@ import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
 import {
   DIFFICULTY_ORDER,
+  SCORING,
   TUTORIAL_LEVEL,
   buildShotQueue,
   evaluateLevelObjectives,
@@ -129,6 +130,8 @@ export class GameEngine {
     this.particles = [];
     this.popups = [];
     this.impacts = [];
+    this.scoredShotIds = new Set();
+    this.penalizedShotIds = new Set();
     this.screenShake = 0;
     this.hitstopTimer = 0;
     this.pendingEnd = null;
@@ -231,6 +234,8 @@ export class GameEngine {
       scaleY: 1,
       shakeTimer: 0,
       shakeDir: 1,
+      celebrateTimer: 0,
+      rejectTimer: 0,
       highlight: 0,
     }));
   }
@@ -347,6 +352,9 @@ export class GameEngine {
   createFruitBody(fruitKey) {
     const def = getFruitDef(fruitKey);
     return {
+      shotId: `${this.shotIndex}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+      scored: false,
+      penaltyApplied: false,
       fruitKey: def.key,
       label: def.label,
       trait: def.trait,
@@ -562,6 +570,8 @@ export class GameEngine {
     this.particles.length = 0;
     this.popups.length = 0;
     this.impacts.length = 0;
+    this.scoredShotIds.clear();
+    this.penalizedShotIds.clear();
     this.screenShake = 0;
     this.hitstopTimer = 0;
     this.pendingEnd = null;
@@ -874,16 +884,25 @@ export class GameEngine {
       if (hit.type === 'mouth') {
         const delivery = validateBasketDelivery(f.fruitKey, basket);
         if (delivery.accepted) {
+          // Strict duplicate-score prevention per shot
+          if (f.scored || this.scoredShotIds.has(f.shotId)) {
+            return true;
+          }
+
           const def = getFruitDef(f.fruitKey);
-          const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
-          const movingBonus = basket.motion ? this.level.movingBonusPoints || 0 : 0;
+          const baseDelivery = this.level.pointsPerMatch ?? SCORING.CORRECT_DELIVERY;
+          const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints ?? 0 : 0;
+          const movingBonus = basket.motion ? this.level.movingBonusPoints ?? 0 : 0;
           const streakBonus =
-            this.state.streak >= 1 ? (this.level.streakBonusPoints || 0) * this.state.streak : 0;
+            this.state.streak >= 1 ? (this.level.streakBonusPoints ?? 0) * this.state.streak : 0;
           const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
-          const basePts = Math.max(this.level.pointsPerMatch, def.points ?? 10);
-          const pts = Math.round(
-            (basePts + bankBonus + movingBonus + streakBonus) * scoreMult
-          );
+          const pts = Math.round((baseDelivery + bankBonus + movingBonus + streakBonus) * scoreMult);
+
+          const recorded = this.stateManager.recordMatch(this.shotIndex, pts);
+          if (!recorded) return true;
+
+          f.scored = true;
+          this.scoredShotIds.add(f.shotId);
 
           f.phase = 'caught';
           f.caughtBasketId = basket.id;
@@ -894,13 +913,13 @@ export class GameEngine {
           f.angularVel *= 0.22;
           f.respawnTimer = RESPAWN_AFTER_CAUGHT;
 
-          basket.scaleX = 1.16;
-          basket.scaleY = 0.86;
+          basket.scaleX = 1.22;
+          basket.scaleY = 0.82;
+          basket.celebrateTimer = 0.56;
 
-          this.stateManager.recordMatch(this.shotIndex, pts);
-          this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
-          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#86efac', 72, 0.34, true);
-          this.triggerScreenShake(5);
+          this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, '#fde047', 20, 380);
+          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#4ade80', 84, 0.36, true);
+          this.triggerScreenShake(5.5);
 
           const tag =
             bankBonus > 0
@@ -913,9 +932,9 @@ export class GameEngine {
           this.spawnPopup(
             `+${pts} ${tag}`,
             basket.x,
-            basket.y - 76,
+            basket.y - 82,
             bankBonus > 0 ? '#fde047' : '#86efac',
-            bankBonus > 0 ? 1.18 : 1.06
+            bankBonus > 0 ? 1.22 : 1.1
           );
           this.audio.play('catch');
           this.notifyHud();
@@ -926,22 +945,33 @@ export class GameEngine {
           return true;
         }
 
-        // Wrong basket rejection with clear guidance
+        // Wrong basket rejection: apply -50 penalty ONCE per shot with distinct feedback
         if (f.wrongBasketCooldown <= 0) {
-          f.wrongBasketCooldown = 0.4;
+          f.wrongBasketCooldown = 0.42;
           f.y = hit.mouthY - f.radius * 0.4;
-          f.vy = -Math.max(260, Math.abs(f.vy) * 0.55);
-          f.vx = f.x < basket.x ? -185 : 185;
-          f.angularVel = f.vx * 0.01;
-          f.scaleX = 1.24;
-          f.scaleY = 0.78;
-          basket.shakeTimer = 0.32;
-          basket.shakeDir = f.vx >= 0 ? -1 : 1;
+          f.vy = -Math.max(265, Math.abs(f.vy) * 0.56);
+          f.vx = f.x < basket.x ? -195 : 195;
+          f.angularVel = f.vx * 0.011;
+          f.scaleX = 1.26;
+          f.scaleY = 0.76;
 
-          this.spawnPopup(`ONLY ${delivery.expectedLabel}!`, basket.x, basket.y - 82, '#fca5a5', 0.9);
-          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#ef4444', 56, 0.24, true);
-          this.spawnParticles(f.x, hit.mouthY, '#fca5a5', '#fff9eb', 8, 190);
-          this.triggerScreenShake(5);
+          basket.shakeTimer = 0.4;
+          basket.shakeDir = f.vx >= 0 ? -1 : 1;
+          basket.rejectTimer = 0.46;
+
+          const canPenalize = !f.penaltyApplied && !this.penalizedShotIds.has(f.shotId);
+          const penaltyAmt = this.level.wrongPenalty ?? SCORING.WRONG_BASKET_PENALTY;
+          if (canPenalize && this.stateManager.recordPenalty(this.shotIndex, penaltyAmt)) {
+            f.penaltyApplied = true;
+            this.penalizedShotIds.add(f.shotId);
+            this.spawnPopup(`${penaltyAmt} WRONG!`, basket.x, basket.y - 98, '#fca5a5', 1.16);
+            this.notifyHud();
+          }
+
+          this.spawnPopup(`ONLY ${delivery.expectedLabel}!`, basket.x, basket.y - 68, '#fef3c7', 0.84);
+          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#ef4444', 66, 0.28, true);
+          this.spawnParticles(f.x, hit.mouthY, '#ef4444', '#fca5a5', 12, 240);
+          this.triggerScreenShake(7.5);
           this.audio.play('miss');
         }
         return false;
@@ -949,15 +979,16 @@ export class GameEngine {
 
       if (hit.type === 'rim' || hit.type === 'side') {
         f.bounces += 1;
-        basket.scaleX = 1.06;
-        basket.scaleY = 0.95;
-        basket.shakeTimer = Math.max(basket.shakeTimer, 0.14);
-        const squash = clamp(hit.impactSpeed / 820, 0.08, 0.24);
+        basket.scaleX = 1.07;
+        basket.scaleY = 0.94;
+        basket.shakeTimer = Math.max(basket.shakeTimer, 0.16);
+        const squash = clamp(hit.impactSpeed / 820, 0.08, 0.25);
         f.scaleX = 1 - squash * 0.5;
         f.scaleY = 1 + squash * 0.5;
         this.audio.play('bounce');
-        if (hit.impactSpeed > 180) {
-          this.spawnParticles(hit.x, hit.y, '#fde68a', '#fff9eb', 5, 140);
+        if (hit.impactSpeed > 150) {
+          this.spawnImpact(hit.x, hit.y, '#fde68a', 42, 0.2, false);
+          this.spawnParticles(hit.x, hit.y, '#fde68a', '#fff9eb', 6, 160);
         }
       }
     }
@@ -1111,6 +1142,12 @@ export class GameEngine {
       b.scaleY += (1 - b.scaleY) * relax;
       if (b.shakeTimer > 0) {
         b.shakeTimer = Math.max(0, b.shakeTimer - step);
+      }
+      if (b.celebrateTimer > 0) {
+        b.celebrateTimer = Math.max(0, b.celebrateTimer - step);
+      }
+      if (b.rejectTimer > 0) {
+        b.rejectTimer = Math.max(0, b.rejectTimer - step);
       }
       const shouldHighlight =
         !this.pendingEnd &&

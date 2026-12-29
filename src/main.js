@@ -5,6 +5,8 @@ import { GameState } from './game/state.js';
 const appEl = document.getElementById('app');
 const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score');
+const scorePillEl = scoreEl.closest('.hud-pill');
+let lastScoreEventId = 0;
 const matchesEl = document.getElementById('matches');
 const shotsEl = document.getElementById('shots');
 const shotTrackerEl = document.getElementById('shot-tracker');
@@ -161,6 +163,20 @@ function syncHud(data) {
 
   const isUrgent = data.status === GameState.PLAYING && data.timeLeft <= 10;
   timerPillEl.classList.toggle('urgent', isUrgent);
+
+  if (scorePillEl && data.lastScoreEventId > lastScoreEventId) {
+    lastScoreEventId = data.lastScoreEventId;
+    scorePillEl.classList.remove('score-gain', 'score-loss');
+    // Force reflow so rapid consecutive deliveries re-trigger the animation cleanly
+    void scorePillEl.offsetWidth;
+    if (data.lastScoreDelta > 0) {
+      scorePillEl.classList.add('score-gain');
+    } else if (data.lastScoreDelta < 0) {
+      scorePillEl.classList.add('score-loss');
+    }
+  } else if (data.lastScoreEventId === 0) {
+    lastScoreEventId = 0;
+  }
 }
 
 function syncResultOverlay(data) {
