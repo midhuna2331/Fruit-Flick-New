@@ -45,6 +45,11 @@ const finalMatchesEl = document.getElementById('final-matches');
 const finalAccuracyEl = document.getElementById('final-accuracy');
 const finalBestEl = document.getElementById('final-best');
 const bonusNoteEl = document.getElementById('bonus-note');
+const allLevelsSummaryEl = document.getElementById('all-levels-summary');
+const summaryTotalScoreEl = document.getElementById('summary-total-score');
+const summaryTotalStarsEl = document.getElementById('summary-total-stars');
+const summaryAvgAccEl = document.getElementById('summary-avg-acc');
+const summaryListEl = document.getElementById('summary-list');
 
 const startBtn = document.getElementById('start-btn');
 const resumeBtn = document.getElementById('resume-btn');
@@ -270,6 +275,30 @@ function syncResultOverlay(data) {
   finalMatchesEl.textContent = `${data.matches}/${data.targetMatches}`;
   finalAccuracyEl.textContent = `${data.accuracyPct ?? 0}%`;
   finalBestEl.textContent = String(data.bestScore);
+
+  // Render all-level campaign statistics & star collection summary
+  if (allLevelsSummaryEl && latestProgress) {
+    const showSummary = !nextLevel || isWin;
+    allLevelsSummaryEl.classList.toggle('hidden', !showSummary);
+    if (showSummary) {
+      summaryTotalScoreEl.textContent = `Total: ${latestProgress.totalScore ?? 0}`;
+      summaryTotalStarsEl.textContent = `★ ${latestProgress.totalStars ?? 0}/${LEVELS.length * 3}`;
+      summaryAvgAccEl.textContent = `Avg: ${latestProgress.overallAccuracy ?? 0}%`;
+
+      summaryListEl.innerHTML = '';
+      for (const lvl of LEVELS) {
+        const entry = latestProgress.levels?.[lvl.id];
+        const unlocked = latestProgress.unlockedLevels?.includes(lvl.id);
+        const li = document.createElement('li');
+        li.className = `summary-row${entry?.completed ? ' done' : ''}`;
+        const statusText = unlocked
+          ? `${entry?.bestScore ?? 0} pts · ${entry?.bestAccuracy ?? 0}%`
+          : 'LOCKED';
+        li.innerHTML = `<span>${lvl.order}. ${lvl.shortName}</span><span class="summary-row-stars">${unlocked ? renderStarsText(entry?.bestStars || 0) : '🔒'}</span><span>${statusText}</span>`;
+        summaryListEl.appendChild(li);
+      }
+    }
+  }
 }
 
 function syncOverlays(status, data) {

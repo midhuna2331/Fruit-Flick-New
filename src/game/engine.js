@@ -523,6 +523,15 @@ export class GameEngine {
       this.stateManager.addScore(totalBonus);
       this.stateManager.setOutcome('win', reason);
       this.audio.play('win');
+      // Memorable multi-burst confetti celebration on victory (extra grand on final level!)
+      const isFinal = this.level.order === 5;
+      const bursts = isFinal ? 5 : 2;
+      for (let b = 0; b < bursts; b += 1) {
+        const bx = this.viewport.virtualWidth * ((b + 1) / (bursts + 1));
+        const by = this.viewport.virtualHeight * (isFinal ? 0.34 : 0.42);
+        this.spawnParticles(bx, by, '#facc15', b % 2 === 0 ? '#f472b6' : '#4ade80', isFinal ? 22 : 12, 420);
+        this.spawnImpact(bx, by, '#fde047', isFinal ? 96 : 64, 0.48, true);
+      }
     } else {
       this.state.remainingTimeBonus = 0;
       this.state.remainingShotBonus = 0;

@@ -653,6 +653,55 @@ body {
   display: none;
 }
 
+.all-levels-summary {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.8);
+  border: 2.5px solid var(--outline);
+  text-align: left;
+}
+
+.summary-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgba(61, 31, 14, 0.25);
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--outline);
+}
+
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.summary-row.done {
+  color: #166534;
+}
+
+.summary-row-stars {
+  color: #d97706;
+  letter-spacing: 0.05em;
+}
+
 .hint {
   margin: 16px 0 0;
   font-size: 0.78rem;

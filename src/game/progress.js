@@ -84,6 +84,22 @@ export class ProgressManager {
     );
   }
 
+  getTotalScore() {
+    return Object.values(this.data.levels).reduce(
+      (sum, entry) => sum + (Number(entry?.bestScore) || 0),
+      0
+    );
+  }
+
+  getOverallAccuracy() {
+    const entries = Object.values(this.data.levels).filter(
+      (e) => Number(e?.plays) > 0 && Number(e?.bestAccuracy) > 0
+    );
+    if (entries.length === 0) return 0;
+    const sum = entries.reduce((acc, e) => acc + (Number(e.bestAccuracy) || 0), 0);
+    return Math.round(sum / entries.length);
+  }
+
   /**
    * Records a completed run and automatically unlocks any dependent next level on win.
    * Returns `{ newlyUnlockedLevel, levelProgress }`.
@@ -124,6 +140,8 @@ export class ProgressManager {
       unlockedLevels: [...this.data.unlockedLevels],
       levels: { ...this.data.levels },
       totalStars: this.getTotalStars(),
+      totalScore: this.getTotalScore(),
+      overallAccuracy: this.getOverallAccuracy(),
     };
   }
 
