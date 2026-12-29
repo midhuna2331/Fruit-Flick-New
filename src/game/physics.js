@@ -194,7 +194,8 @@ export function stepBasketMotion(basket, step, time = 0, speedMultiplier = 1) {
 export function getBasketGeometry(basket, centerX = basket.x, centerY = basket.y) {
   const rimY = centerY - basket.height * 0.14;
   const halfOuterRim = basket.width * 0.43;
-  const innerMouthHalf = basket.width * 0.34;
+  // Optional `mouthScale` keeps visually smaller targets fairly catchable
+  const innerMouthHalf = basket.width * (basket.mouthScale ?? 0.34);
   const bodyTop = rimY + 6;
   const bodyBottom = centerY + basket.height * 0.44;
   const bodyHalfTop = basket.width * 0.39;

@@ -31,11 +31,11 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
 
 4. **Dangerous Fruit Factory** (Level 4 — unlocks after completing Level 3)
    - Charred-slate & crimson industrial foundry with glowing furnace vents, animated rotating red siren cones, rising steam wisps, and drifting embers
-   - 3 **smaller, faster moving baskets** (`138×84` / `134×82`: `APPLES`, `ORANGES`, `BERRIES`)
-   - 2 staggered launch decks (`FORGE A` low floor & `FORGE B` high catwalk)
+   - 3 **smaller, faster moving targets** (`126×78` / `124×76`: `APPLES`, `ORANGES`, `BERRIES`) with calibrated `mouthScale: 0.42` so catches remain fair and rewarding
+   - 3 staggered launch decks (`FORGE A` low floor, `FORGE B` high catwalk, `FORGE C` mid ledge)
    - 6 strategically positioned obstacles running **distinct patterns simultaneously**: `GATE 1` (`pulse`), `GATE 2` (`wave`), `ZIGZAG` mini-gate (2D diagonal bounce box), `SAW 1` (`patrol`), `SAW 2` (`pulse`), and `SPINNER` (continuous rotating paddle)
-   - Hazard warning triangle indicators & `SMALL BASKETS` / `SPEED` / `PATTERN` / `FORGE 1/2` chips
-   - Match **5** fruits in **10 shots** & **60 seconds** (`targetScore: 850`, `targetAccuracy: 70%`)
+   - Hazard warning triangle indicators & `SMALL TARGETS` / `SPEED` / `6 OBSTACLES` / `FORGE 1/3` chips
+   - Match **4** fruits in **7 shots** & **45 seconds** (`targetScore: 700`, `targetAccuracy: 70%`)
 
 ## Fruit Types & Physics Identities
 
