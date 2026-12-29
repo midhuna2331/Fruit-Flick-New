@@ -336,14 +336,60 @@ export function resolveBasketCollision(body, basket, config = PHYSICS) {
 
 /**
  * Advances a moving obstacle (barrier gate or spinning saw hazard) smoothly
- * along its configured bounds and updates its rotation animation.
+ * along its configured bounds using selectable movement patterns:
+ * - 'patrol': steady linear sweep with smooth boundary easing
+ * - 'wave': harmonic sine weaving patrol
+ * - 'pulse': fast burst across the lane followed by a brief readable hold
  */
 export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1) {
-  stepBasketMotion(obstacle, step, time, speedMultiplier);
+  const pattern = obstacle.pattern || obstacle.motion?.pattern || 'patrol';
+
+  if (obstacle.motion && pattern === 'wave') {
+    const { axis = 'x', min, max, speedPx = 110, phase = 0 } = obstacle.motion;
+    const span = Math.max(1, max - min);
+    const omega = (speedPx * 1.45 * speedMultiplier) / (span * 0.5);
+    const waveAngle = (obstacle.motionPhase ?? phase) + omega * step;
+    obstacle.motionPhase = waveAngle;
+
+    const mid = (min + max) * 0.5;
+    const nextPos = mid + Math.sin(waveAngle) * (span * 0.5);
+    const prevPos = obstacle[axis];
+    obstacle[`prev${axis.toUpperCase()}`] = prevPos;
+    obstacle[axis] = nextPos;
+    obstacle.prevX = axis === 'x' ? prevPos : obstacle.x;
+    obstacle.prevY = axis === 'y' ? prevPos : obstacle.y;
+    obstacle.vx = axis === 'x' ? (nextPos - prevPos) / Math.max(step, 1 / 120) : 0;
+    obstacle.vy = axis === 'y' ? (nextPos - prevPos) / Math.max(step, 1 / 120) : 0;
+    obstacle.patternHold = false;
+  } else if (obstacle.motion && pattern === 'pulse') {
+    // Surge across the track quickly, then briefly hold at the boundary so players can time gaps
+    const hold = obstacle.holdTimer ?? 0;
+    if (hold > 0) {
+      obstacle.prevX = obstacle.x;
+      obstacle.prevY = obstacle.y;
+      obstacle.vx = 0;
+      obstacle.vy = 0;
+      obstacle.holdTimer = Math.max(0, hold - step);
+      obstacle.patternHold = true;
+    } else {
+      const prevDir = obstacle.motionDir ?? (obstacle.motion.direction >= 0 ? 1 : -1);
+      stepBasketMotion(obstacle, step, time, speedMultiplier * 1.38);
+      obstacle.patternHold = false;
+      if (obstacle.motionDir !== prevDir) {
+        obstacle.holdTimer = Math.max(0.28, 0.52 / Math.max(0.8, speedMultiplier));
+        obstacle.patternHold = true;
+      }
+    }
+  } else {
+    obstacle.patternHold = false;
+    stepBasketMotion(obstacle, step, time, speedMultiplier);
+  }
 
   if (obstacle.spinSpeed) {
     obstacle.prevRotation = obstacle.rotation ?? 0;
-    obstacle.rotation = (obstacle.rotation ?? 0) + obstacle.spinSpeed * speedMultiplier * step;
+    const spinBoost = obstacle.patternHold ? 0.55 : pattern === 'pulse' ? 1.25 : 1;
+    obstacle.rotation =
+      (obstacle.rotation ?? 0) + obstacle.spinSpeed * speedMultiplier * spinBoost * step;
   }
 
   if (obstacle.hitTimer > 0) {

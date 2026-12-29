@@ -2,8 +2,10 @@ import { AssetManager, FRUIT_DEFS } from './assets.js';
 import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
 import {
+  DIFFICULTY_ORDER,
   TUTORIAL_LEVEL,
   buildShotQueue,
+  getDifficultyPreset,
   getLevelById,
   getShotFruit,
 } from './levels.js';
@@ -122,7 +124,9 @@ export class GameEngine {
     this.pendingEnd = null;
     this.lastReportedSecond = level.timeLimit;
     this.worldTime = 0;
-    this.basketSpeedMultiplier = 1;
+    this.difficulty = getDifficultyPreset('normal');
+    this.basketSpeedMultiplier = this.difficulty.speedMultiplier;
+    this.obstaclePattern = this.difficulty.obstaclePattern;
 
     // Aiming state
     this.aim = {
@@ -241,6 +245,32 @@ export class GameEngine {
 
   setBasketSpeedMultiplier(multiplier) {
     this.basketSpeedMultiplier = clamp(Number(multiplier) || 1, 0, 3);
+    this.notifyHud();
+  }
+
+  setDifficulty(difficultyId) {
+    const preset = this.stateManager.setDifficulty(difficultyId);
+    this.difficulty = preset;
+    this.basketSpeedMultiplier = preset.speedMultiplier;
+    this.setObstaclePattern(preset.obstaclePattern);
+    this.notifyHud();
+    return preset;
+  }
+
+  cycleDifficulty() {
+    const idx = DIFFICULTY_ORDER.indexOf(this.difficulty.id);
+    const nextId = DIFFICULTY_ORDER[(idx + 1) % DIFFICULTY_ORDER.length];
+    return this.setDifficulty(nextId);
+  }
+
+  setObstaclePattern(pattern) {
+    this.obstaclePattern = pattern;
+    for (const obs of this.obstacles) {
+      obs.pattern = pattern;
+      obs.holdTimer = 0;
+      obs.patternHold = false;
+    }
+    this.renderFrame();
   }
 
   updateBasketMotion(step, time) {
@@ -251,11 +281,15 @@ export class GameEngine {
 
   createObstacles() {
     if (!Array.isArray(this.level.obstacles)) return [];
+    const activePattern = this.obstaclePattern ?? 'patrol';
     return this.level.obstacles.map((def) => ({
       ...def,
       motion: def.motion ? { ...def.motion } : null,
+      pattern: activePattern,
       motionDir: def.motion?.direction >= 0 ? 1 : -1,
       motionPhase: def.motion?.phase ?? 0,
+      holdTimer: 0,
+      patternHold: false,
       prevX: def.x,
       prevY: def.y,
       vx: 0,
@@ -388,9 +422,10 @@ export class GameEngine {
     this.clearAim();
 
     if (outcome === 'win') {
+      const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
       const timeBonus = Math.max(0, Math.ceil(this.state.timeLeft)) * this.level.timeBonusPerSecond;
       const shotBonus = this.state.shotsLeft * this.level.shotBonusPerLeft;
-      const totalBonus = timeBonus + shotBonus;
+      const totalBonus = Math.round((timeBonus + shotBonus) * scoreMult);
       this.state.bonusScore = totalBonus;
       this.stateManager.addScore(totalBonus);
       this.stateManager.setOutcome('win', reason);
@@ -558,7 +593,12 @@ export class GameEngine {
 
   notifyHud() {
     this.callbacks.onScoreChange?.(this.state.score, this.state.bestScore);
-    this.callbacks.onHudChange?.({ ...this.state });
+    this.callbacks.onHudChange?.({
+      ...this.state,
+      shotHistory: [...this.state.shotHistory],
+      speedMultiplier: this.basketSpeedMultiplier,
+      obstaclePattern: this.obstaclePattern,
+    });
   }
 
   handleVisibilityChange() {
@@ -576,6 +616,12 @@ export class GameEngine {
   handleKeyDown(code) {
     if (code === 'KeyM') {
       this.toggleMute();
+      return;
+    }
+
+    if (code === 'KeyS') {
+      this.audio.play('button');
+      this.cycleDifficulty();
       return;
     }
 
@@ -779,7 +825,12 @@ export class GameEngine {
           const def = FRUIT_DEFS[f.fruitKey];
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
           const movingBonus = basket.motion ? this.level.movingBonusPoints || 0 : 0;
-          const pts = this.level.pointsPerMatch + bankBonus + movingBonus;
+          const streakBonus =
+            this.state.streak >= 1 ? (this.level.streakBonusPoints || 0) * this.state.streak : 0;
+          const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
+          const pts = Math.round(
+            (this.level.pointsPerMatch + bankBonus + movingBonus + streakBonus) * scoreMult
+          );
 
           f.phase = 'caught';
           f.caughtBasketId = basket.id;
@@ -793,12 +844,19 @@ export class GameEngine {
           basket.scaleX = 1.16;
           basket.scaleY = 0.86;
 
-          this.stateManager.recordMatch(pts);
+          this.stateManager.recordMatch(this.shotIndex, pts);
           this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
           this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#86efac', 72, 0.34, true);
           this.triggerScreenShake(5);
 
-          const tag = bankBonus > 0 ? 'BANK!' : movingBonus > 0 ? 'NICE!' : 'MATCH!';
+          const tag =
+            bankBonus > 0
+              ? 'BANK!'
+              : this.state.streak >= 2
+                ? `STREAK ×${this.state.streak}!`
+                : movingBonus > 0
+                  ? 'NICE!'
+                  : 'MATCH!';
           this.spawnPopup(
             `+${pts} ${tag}`,
             basket.x,
@@ -928,6 +986,8 @@ export class GameEngine {
         this.spawnParticles(hit.x, hit.y, def.juiceColor, '#fde047', 18, 420);
         this.spawnPopup('SPLAT!', hit.x, hit.y - 36, '#fca5a5', 1.2);
         this.audio.play('hazard');
+        this.stateManager.recordShotResult(this.shotIndex, 'hazard');
+        this.notifyHud();
         return true;
       }
 
@@ -1063,6 +1123,8 @@ export class GameEngine {
         if (!caught && (result.settled || f.flightTime > 5.0)) {
           f.phase = 'settled';
           f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
+          this.stateManager.recordShotResult(this.shotIndex, 'miss');
+          this.notifyHud();
         }
       }
     } else if (f.phase === 'destroyed') {
@@ -1160,6 +1222,8 @@ export class GameEngine {
       impacts: this.impacts,
       screenShake: this.screenShake,
       worldTime: this.worldTime,
+      speedMultiplier: this.basketSpeedMultiplier,
+      obstaclePattern: this.obstaclePattern,
       debug: this.debug,
       alpha: this.debug.alpha,
       onCustomRender: this.callbacks.onRender,

@@ -84,6 +84,78 @@ body {
   background: #dcfce7;
 }
 
+.hud-pill-shots {
+  align-items: center;
+}
+
+.shot-tracker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+}
+
+.shot-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(61, 31, 14, 0.14);
+  border: 2px solid var(--outline);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.shot-dot.flying {
+  background: #facc15;
+  transform: scale(1.2);
+}
+
+.shot-dot.match {
+  background: #22c55e;
+}
+
+.shot-dot.miss {
+  background: #94a3b8;
+}
+
+.shot-dot.hazard {
+  background: #ef4444;
+}
+
+.btn-speed {
+  background: #fef08a;
+}
+
+.difficulty-picker {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: -6px 0 18px;
+}
+
+.diff-chip {
+  flex: 1;
+  padding: 6px 8px;
+  border: 2.5px solid var(--outline);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.diff-chip:hover {
+  background: #ffffff;
+}
+
+.diff-chip.active {
+  background: #fb923c;
+  color: #ffffff;
+  text-shadow: 0 1px 0 var(--outline);
+}
+
 .hud-pill.urgent {
   background: #fee2e2;
   border-color: #991b1b;
@@ -249,8 +321,8 @@ body {
 
 .result-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin: 0 0 14px;
 }
 
@@ -412,6 +484,12 @@ body {
 .btn-link:hover {
   color: var(--text-dark);
   text-decoration: underline;
+}
+
+@media (max-width: 780px) {
+  .shot-tracker {
+    display: none;
+  }
 }
 
 @media (max-width: 680px) {

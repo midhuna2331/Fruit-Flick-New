@@ -1,4 +1,4 @@
-import { TUTORIAL_LEVEL } from './levels.js';
+import { TUTORIAL_LEVEL, getDifficultyPreset } from './levels.js';
 
 export const STORAGE_KEY_BEST_SCORE = 'fruit-flick:best-score';
 
@@ -33,19 +33,32 @@ export function saveBestScore(bestScore) {
   }
 }
 
-export function createInitialState(level = TUTORIAL_LEVEL) {
+function createEmptyShotHistory(count) {
+  return Array.from({ length: count }, () => 'pending');
+}
+
+export function createInitialState(level = TUTORIAL_LEVEL, difficultyId = 'normal') {
+  const preset = getDifficultyPreset(difficultyId);
   return {
     status: GameState.MENU,
     levelId: level.id,
     levelName: level.name,
+    difficultyId: preset.id,
+    difficultyLabel: preset.label,
     score: 0,
     bonusScore: 0,
     bestScore: loadBestScore(),
     matches: 0,
+    misses: 0,
+    hazardHits: 0,
+    streak: 0,
+    bestStreak: 0,
+    accuracyPct: 0,
     targetMatches: level.targetMatches,
     shotsUsed: 0,
     maxShots: level.maxShots,
     shotsLeft: level.maxShots,
+    shotHistory: createEmptyShotHistory(level.maxShots),
     timeLimit: level.timeLimit,
     timeLeft: level.timeLimit,
     outcome: null, // 'win' | 'lose' | null
@@ -57,7 +70,8 @@ export function createInitialState(level = TUTORIAL_LEVEL) {
 }
 
 /**
- * Manages valid game state transitions, round metrics, and persistent best score.
+ * Manages valid game state transitions, per-shot tracking, streaks,
+ * difficulty presets, and persistent best score.
  */
 export class StateManager {
   constructor(initialState = createInitialState()) {
@@ -95,16 +109,29 @@ export class StateManager {
     return true;
   }
 
+  setDifficulty(difficultyId) {
+    const preset = getDifficultyPreset(difficultyId);
+    this.data.difficultyId = preset.id;
+    this.data.difficultyLabel = preset.label;
+    return preset;
+  }
+
   resetRun(level = TUTORIAL_LEVEL) {
     this.data.levelId = level.id;
     this.data.levelName = level.name;
     this.data.score = 0;
     this.data.bonusScore = 0;
     this.data.matches = 0;
+    this.data.misses = 0;
+    this.data.hazardHits = 0;
+    this.data.streak = 0;
+    this.data.bestStreak = 0;
+    this.data.accuracyPct = 0;
     this.data.targetMatches = level.targetMatches;
     this.data.shotsUsed = 0;
     this.data.maxShots = level.maxShots;
     this.data.shotsLeft = level.maxShots;
+    this.data.shotHistory = createEmptyShotHistory(level.maxShots);
     this.data.timeLimit = level.timeLimit;
     this.data.timeLeft = level.timeLimit;
     this.data.outcome = null;
@@ -115,9 +142,29 @@ export class StateManager {
 
   consumeShot() {
     if (this.data.shotsLeft <= 0) return false;
+    const shotIdx = this.data.shotsUsed;
     this.data.shotsUsed += 1;
     this.data.shotsLeft = Math.max(0, this.data.maxShots - this.data.shotsUsed);
+    if (shotIdx < this.data.shotHistory.length) {
+      this.data.shotHistory[shotIdx] = 'flying';
+    }
+    this.recomputeAccuracy();
     return true;
+  }
+
+  recordShotResult(shotIndex, result) {
+    if (shotIndex < 0 || shotIndex >= this.data.shotHistory.length) return;
+    if (this.data.shotHistory[shotIndex] === 'match') return;
+
+    this.data.shotHistory[shotIndex] = result;
+    if (result === 'miss') {
+      this.data.misses += 1;
+      this.data.streak = 0;
+    } else if (result === 'hazard') {
+      this.data.hazardHits += 1;
+      this.data.streak = 0;
+    }
+    this.recomputeAccuracy();
   }
 
   addScore(points) {
@@ -130,14 +177,28 @@ export class StateManager {
     }
   }
 
-  recordMatch(points) {
+  recordMatch(shotIndex, points) {
     this.data.matches += 1;
+    this.data.streak += 1;
+    if (this.data.streak > this.data.bestStreak) {
+      this.data.bestStreak = this.data.streak;
+    }
+    if (shotIndex >= 0 && shotIndex < this.data.shotHistory.length) {
+      this.data.shotHistory[shotIndex] = 'match';
+    }
     this.addScore(points);
+    this.recomputeAccuracy();
+  }
+
+  recomputeAccuracy() {
+    const resolved = this.data.matches + this.data.misses + this.data.hazardHits;
+    this.data.accuracyPct = resolved > 0 ? Math.round((this.data.matches / resolved) * 100) : 0;
   }
 
   setOutcome(outcome, endReason) {
     this.data.outcome = outcome;
     this.data.endReason = endReason;
+    this.recomputeAccuracy();
   }
 
   onChange(listener) {

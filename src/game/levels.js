@@ -1,4 +1,41 @@
 /**
+ * Adjustable difficulty & speed presets controlling basket speed,
+ * obstacle movement patterns, and score multipliers.
+ */
+export const DIFFICULTY_PRESETS = Object.freeze({
+  normal: {
+    id: 'normal',
+    label: '1.0×',
+    name: 'Normal',
+    speedMultiplier: 1.0,
+    scoreMultiplier: 1.0,
+    obstaclePattern: 'patrol',
+  },
+  fast: {
+    id: 'fast',
+    label: '1.35×',
+    name: 'Fast',
+    speedMultiplier: 1.35,
+    scoreMultiplier: 1.25,
+    obstaclePattern: 'wave',
+  },
+  turbo: {
+    id: 'turbo',
+    label: '1.7×',
+    name: 'Turbo',
+    speedMultiplier: 1.7,
+    scoreMultiplier: 1.5,
+    obstaclePattern: 'pulse',
+  },
+});
+
+export const DIFFICULTY_ORDER = Object.freeze(['normal', 'fast', 'turbo']);
+
+export function getDifficultyPreset(id) {
+  return DIFFICULTY_PRESETS[id] ?? DIFFICULTY_PRESETS.normal;
+}
+
+/**
  * Level definitions for Fruit Flick.
  * Level 1: Fruit Garden Tutorial — stationary matching Apple & Orange baskets.
  * Level 2: Moving Fruit Factory — counter-moving conveyor rails, vertical
@@ -74,21 +111,21 @@ export const FACTORY_LEVEL = Object.freeze({
   shortName: 'Fruit Factory',
   bgKey: 'bg:factory',
   theme: 'factory',
-  description: 'Match 7 fruits into moving conveyor & lift baskets from 2 launch decks!',
+  description: 'Match 5 fruits into moving baskets in 9 shots & 55 seconds!',
   fruitTypes: ['apple', 'orange', 'watermelon'],
   spawnMode: 'balanced',
-  // Balanced weights favoring quick action while cycling all 3 factory fruits
   spawnWeights: {
     apple: 1.0,
     orange: 1.0,
-    watermelon: 0.9,
+    watermelon: 0.95,
   },
-  maxShots: 12,
-  timeLimit: 75,
-  targetMatches: 7,
+  maxShots: 9,
+  timeLimit: 55,
+  targetMatches: 5,
   pointsPerMatch: 15,
   bankBonusPoints: 10,
   movingBonusPoints: 5,
+  streakBonusPoints: 5,
   timeBonusPerSecond: 1,
   shotBonusPerLeft: 5,
   launchAnchor: { x: 175, y: 516 },
@@ -97,8 +134,8 @@ export const FACTORY_LEVEL = Object.freeze({
     { id: 'pad-upper', label: 'DECK B', x: 225, y: 342, style: 'factory-crane' },
   ],
   challenges: [
-    { id: 'moving', label: 'MOVING TRACKS', color: '#facc15' },
-    { id: 'hazards', label: 'BARRIER & SAW', color: '#ef4444' },
+    { id: 'moving', label: 'SPEED 1.0×', color: '#facc15' },
+    { id: 'pattern', label: 'PATROL', color: '#ef4444' },
     { id: 'pads', label: '2 LAUNCH DECKS', color: '#5eead4' },
     { id: 'fruits', label: '3 FRUITS', color: '#fb7185' },
   ],

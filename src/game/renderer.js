@@ -74,6 +74,8 @@ export class Renderer {
       impacts,
       screenShake,
       worldTime,
+      speedMultiplier,
+      obstaclePattern,
       debug,
       alpha,
       onCustomRender,
@@ -205,7 +207,16 @@ export class Renderer {
 
     // Visual challenge indicators bar (in Factory & future challenge arenas)
     if (state.status === GameState.PLAYING && Array.isArray(level.challenges) && level.challenges.length > 0) {
-      this.renderChallengeIndicators(ctx, viewport, level.challenges, activePadIndex, launchPoints.length, worldTime);
+      this.renderChallengeIndicators(
+        ctx,
+        viewport,
+        level.challenges,
+        activePadIndex,
+        launchPoints.length,
+        speedMultiplier,
+        obstaclePattern,
+        worldTime
+      );
     } else if (state.status === GameState.PLAYING && fruit.phase === 'ready' && state.shotsUsed === 0) {
       this.renderPlayHint(ctx, viewport, 'Drag back & aim for the matching basket!');
     }
@@ -795,7 +806,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderChallengeIndicators(ctx, viewport, challenges, activePadIndex, totalPads, time) {
+  renderChallengeIndicators(ctx, viewport, challenges, activePadIndex, totalPads, speedMultiplier, obstaclePattern, time) {
     ctx.save();
     ctx.font = '900 12px "Trebuchet MS", system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -804,6 +815,13 @@ export class Renderer {
     const items = challenges.map((c) => {
       if (c.id === 'pads') {
         return { ...c, label: `DECK ${activePadIndex + 1}/${totalPads}` };
+      }
+      if (c.id === 'moving') {
+        const mult = Number(speedMultiplier || 1);
+        return { ...c, label: `SPEED ${mult === Math.floor(mult) ? `${mult}.0` : mult}×` };
+      }
+      if (c.id === 'pattern') {
+        return { ...c, label: (obstaclePattern || 'patrol').toUpperCase() };
       }
       return c;
     });
@@ -979,6 +997,24 @@ export class Renderer {
     }
 
     // Brief warm white flash when struck
+    // Brief warm white flash when struck, or golden telegraph ring while pulsing/holding
+    if (obs.patternHold) {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 6]);
+      if (obs.type === 'hazard') {
+        ctx.beginPath();
+        ctx.arc(x, y, obs.radius + 14, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.roundRect(x - obs.width * 0.5 - 6, y - obs.height * 0.5 - 6, obs.width + 12, obs.height + 12, 12);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (obs.hitTimer > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(0.65, obs.hitTimer * 3.5);

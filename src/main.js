@@ -7,9 +7,11 @@ const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score');
 const matchesEl = document.getElementById('matches');
 const shotsEl = document.getElementById('shots');
+const shotTrackerEl = document.getElementById('shot-tracker');
 const timerEl = document.getElementById('timer');
 const timerPillEl = document.getElementById('timer-pill');
 const bestScoreEl = document.getElementById('best-score');
+const speedBtn = document.getElementById('speed-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const debugBtn = document.getElementById('debug-btn');
 const muteBtn = document.getElementById('mute-btn');
@@ -23,6 +25,7 @@ const overlays = {
 const menuLevelTagEl = document.getElementById('menu-level-tag');
 const menuLevelDescEl = document.getElementById('menu-level-desc');
 const levelChipEls = Array.from(document.querySelectorAll('.level-chip'));
+const diffChipEls = Array.from(document.querySelectorAll('.diff-chip'));
 
 const resultCardEl = document.getElementById('result-card');
 const resultTagEl = document.getElementById('result-tag');
@@ -30,6 +33,7 @@ const resultTitleEl = document.getElementById('result-title');
 const resultSubtitleEl = document.getElementById('result-subtitle');
 const finalScoreEl = document.getElementById('final-score');
 const finalMatchesEl = document.getElementById('final-matches');
+const finalAccuracyEl = document.getElementById('final-accuracy');
 const finalBestEl = document.getElementById('final-best');
 const bonusNoteEl = document.getElementById('bonus-note');
 
@@ -46,6 +50,35 @@ function formatClock(seconds) {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function syncShotTracker(history) {
+  if (!Array.isArray(history)) return;
+
+  if (shotTrackerEl.children.length !== history.length) {
+    shotTrackerEl.innerHTML = '';
+    for (let i = 0; i < history.length; i += 1) {
+      const dot = document.createElement('span');
+      dot.className = 'shot-dot';
+      dot.title = `Shot ${i + 1}`;
+      shotTrackerEl.appendChild(dot);
+    }
+  }
+
+  for (let i = 0; i < history.length; i += 1) {
+    const dot = shotTrackerEl.children[i];
+    const state = history[i];
+    dot.className = `shot-dot ${state}`;
+  }
+}
+
+function syncDifficultyUi(difficultyId, label) {
+  if (label) {
+    speedBtn.textContent = label;
+  }
+  for (const chip of diffChipEls) {
+    chip.classList.toggle('active', chip.dataset.difficultyId === difficultyId);
+  }
 }
 
 function syncLevelUi(level) {
@@ -65,6 +98,8 @@ function syncHud(data) {
   matchesEl.textContent = `${data.matches}/${data.targetMatches}`;
   shotsEl.textContent = String(data.shotsLeft);
   timerEl.textContent = formatClock(data.timeLeft);
+  syncShotTracker(data.shotHistory);
+  syncDifficultyUi(data.difficultyId, data.difficultyLabel);
 
   const isUrgent = data.status === GameState.PLAYING && data.timeLeft <= 10;
   timerPillEl.classList.toggle('urgent', isUrgent);
@@ -108,6 +143,7 @@ function syncResultOverlay(data) {
 
   finalScoreEl.textContent = String(data.score);
   finalMatchesEl.textContent = `${data.matches}/${data.targetMatches}`;
+  finalAccuracyEl.textContent = `${data.accuracyPct ?? 0}%`;
   finalBestEl.textContent = String(data.bestScore);
 }
 
@@ -156,6 +192,18 @@ for (const chip of levelChipEls) {
     engine.selectLevel(chip.dataset.levelId, false);
   });
 }
+
+for (const chip of diffChipEls) {
+  chip.addEventListener('click', () => {
+    engine.audio.play('button');
+    engine.setDifficulty(chip.dataset.difficultyId);
+  });
+}
+
+speedBtn.addEventListener('click', () => {
+  engine.audio.play('button');
+  engine.cycleDifficulty();
+});
 
 startBtn.addEventListener('click', () => engine.start());
 resumeBtn.addEventListener('click', () => engine.resume());

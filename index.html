@@ -23,9 +23,10 @@
             <span class="hud-label">Goal</span>
             <span id="matches" class="hud-value">0/5</span>
           </div>
-          <div class="hud-pill">
+          <div class="hud-pill hud-pill-shots">
             <span class="hud-label">Shots</span>
             <span id="shots" class="hud-value">10</span>
+            <div id="shot-tracker" class="shot-tracker" aria-label="Shot outcomes"></div>
           </div>
           <div class="hud-pill" id="timer-pill">
             <span class="hud-label">Time</span>
@@ -38,6 +39,14 @@
         </div>
 
         <div class="hud-actions">
+          <button
+            id="speed-btn"
+            class="btn-icon btn-speed"
+            type="button"
+            title="Cycle basket & obstacle speed (S)"
+          >
+            1.0×
+          </button>
           <button
             id="mute-btn"
             class="btn-icon"
@@ -102,8 +111,20 @@
               </button>
             </div>
 
+            <div class="difficulty-picker" role="group" aria-label="Basket speed & difficulty">
+              <button class="diff-chip active" type="button" data-difficulty-id="normal">
+                Normal · 1.0×
+              </button>
+              <button class="diff-chip" type="button" data-difficulty-id="fast">
+                Fast · 1.35×
+              </button>
+              <button class="diff-chip" type="button" data-difficulty-id="turbo">
+                Turbo · 1.7×
+              </button>
+            </div>
+
             <button id="start-btn" class="btn-primary" type="button">Play!</button>
-            <p class="hint">Drag back to aim · Esc/right-click cancel · P pause · M sound</p>
+            <p class="hint">Drag aim · Esc cancel · P pause · M sound · Click speed pill anytime</p>
           </div>
         </div>
 
@@ -135,6 +156,10 @@
               <div class="result-stat">
                 <span class="result-label">Matches</span>
                 <strong id="final-matches">0/5</strong>
+              </div>
+              <div class="result-stat">
+                <span class="result-label">Accuracy</span>
+                <strong id="final-accuracy">0%</strong>
               </div>
               <div class="result-stat">
                 <span class="result-label">Best</span>
