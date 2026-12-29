@@ -577,9 +577,15 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
   body.prevY = body.y;
   body.prevRotation = body.rotation;
 
-  const dragFactor = Math.max(0, 1 - config.AIR_DRAG * dt);
+  // Honor per-fruit physical traits (orange = bouncy, strawberry = light, etc.)
+  const airDrag = Number.isFinite(body.airDrag) ? body.airDrag : config.AIR_DRAG;
+  const gravityScale = Number.isFinite(body.gravityScale) ? body.gravityScale : 1;
+  const wallRest = Number.isFinite(body.restitution) ? body.restitution : config.WALL_RESTITUTION;
+  const spinFactor = Number.isFinite(body.spinFactor) ? body.spinFactor : config.LAUNCH_SPIN_FACTOR;
+
+  const dragFactor = Math.max(0, 1 - airDrag * dt);
   body.vx *= dragFactor;
-  body.vy = body.vy * dragFactor + config.GRAVITY * dt;
+  body.vy = body.vy * dragFactor + config.GRAVITY * gravityScale * dt;
 
   body.x += body.vx * dt;
   body.y += body.vy * dt;
@@ -598,15 +604,15 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
   if (body.x < minX) {
     body.x = minX;
     impactSpeed = Math.abs(body.vx);
-    body.vx = impactSpeed * config.WALL_RESTITUTION;
-    body.angularVel = clamp(body.vy * config.LAUNCH_SPIN_FACTOR, -9, 9);
+    body.vx = impactSpeed * wallRest;
+    body.angularVel = clamp(body.vy * spinFactor, -9, 9);
     bounced = impactSpeed > 30;
     surface = 'left';
   } else if (body.x > maxX) {
     body.x = maxX;
     impactSpeed = Math.abs(body.vx);
-    body.vx = -impactSpeed * config.WALL_RESTITUTION;
-    body.angularVel = clamp(-body.vy * config.LAUNCH_SPIN_FACTOR, -9, 9);
+    body.vx = -impactSpeed * wallRest;
+    body.angularVel = clamp(-body.vy * spinFactor, -9, 9);
     bounced = impactSpeed > 30;
     surface = 'right';
   }
@@ -614,7 +620,7 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
   if (body.y < minY) {
     body.y = minY;
     impactSpeed = Math.max(impactSpeed, Math.abs(body.vy));
-    body.vy = Math.abs(body.vy) * config.WALL_RESTITUTION;
+    body.vy = Math.abs(body.vy) * wallRest;
     bounced = impactSpeed > 30;
     surface = 'top';
   }
@@ -667,6 +673,10 @@ export function predictTrajectory(startX, startY, vx, vy, radius, options = {}) 
     maxDots = 24,
     maxBounces = 1,
     maxTime = 1.9,
+    gravityScale = 1,
+    airDrag = config.AIR_DRAG,
+    restitution = config.WALL_RESTITUTION,
+    spinFactor = config.LAUNCH_SPIN_FACTOR,
   } = options;
 
   const sim = {
@@ -677,6 +687,10 @@ export function predictTrajectory(startX, startY, vx, vy, radius, options = {}) 
     vx,
     vy,
     radius,
+    gravityScale,
+    airDrag,
+    restitution,
+    spinFactor,
     rotation: 0,
     prevRotation: 0,
     angularVel: 0,

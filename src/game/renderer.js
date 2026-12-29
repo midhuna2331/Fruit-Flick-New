@@ -193,6 +193,9 @@ export class Renderer {
     // Free fruit in front of baskets
     if (state.status !== GameState.MENU && !fruit.caughtBasketId && fruit.phase !== 'destroyed') {
       this.renderFruitSprite(ctx, state, fruit, alpha);
+      if (state.status === GameState.PLAYING && (fruit.phase === 'ready' || fruit.phase === 'aiming')) {
+        this.renderActiveFruitTag(ctx, launchAnchor, fruit);
+      }
     }
 
     // Animated barrier gates & spinning saw hazards
@@ -625,27 +628,60 @@ export class Renderer {
   }
 
   renderNextFruitBadge(ctx, anchor, nextFruitKey, isFactory, isMarket) {
-    const { image } = this.assets.getFruit(nextFruitKey);
+    const { image, def } = this.assets.getFruit(nextFruitKey);
     if (!image) return;
 
     const x = isMarket ? anchor.x : isFactory ? 84 : anchor.x - 94;
     const y = isMarket ? 44 : isFactory ? 560 : anchor.y + 88;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 249, 235, 0.94)';
-    ctx.strokeStyle = CARTOON_PALETTE.outline;
-    ctx.lineWidth = 3.5;
+    ctx.fillStyle = def.badgeBg || 'rgba(255, 249, 235, 0.94)';
+    ctx.strokeStyle = def.accentColor || CARTOON_PALETTE.outline;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.roundRect(x - 36, y - 40, 72, 74, 16);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#7c4a21';
-    ctx.font = '800 11px "Trebuchet MS", system-ui, sans-serif';
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 38, y - 42, 76, 78, 17);
+    ctx.stroke();
+
+    ctx.fillStyle = CARTOON_PALETTE.outline;
+    ctx.font = '900 10px "Trebuchet MS", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('NEXT', x, y - 24);
 
     drawSprite(ctx, image, x, y + 6, { width: 44, height: 44 });
+    ctx.restore();
+  }
+
+  renderActiveFruitTag(ctx, anchor, fruit) {
+    const { def } = this.assets.getFruit(fruit.fruitKey);
+    const label = `${def.label.toUpperCase()} · ${def.trait}`;
+    const x = anchor.x;
+    const y = anchor.y + 82;
+
+    ctx.save();
+    ctx.font = '900 12px "Trebuchet MS", system-ui, sans-serif';
+    const textW = ctx.measureText(label).width;
+    const pillW = Math.max(108, textW + 24);
+    const pillH = 24;
+
+    ctx.fillStyle = def.accentColor;
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(x - pillW * 0.5, y - pillH * 0.5, pillW, pillH, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y + 1);
     ctx.restore();
   }
 
@@ -1254,7 +1290,7 @@ export class Renderer {
       `Level: ${level.shortName} | Goal: ${state.matches}/${state.targetMatches} | Phase: ${fruit.phase.toUpperCase()}`,
       `Shots: ${state.shotsLeft}/${state.maxShots} | Time: ${state.timeLeft.toFixed(1)}s | Score: ${state.score}`,
       `FPS: ${debug.fps.toFixed(0)} | rawDt: ${(debug.rawDt * 1000).toFixed(1)}ms | clamped: ${(debug.dt * 1000).toFixed(1)}ms`,
-      `Fruit: ${fruit.fruitKey} (${fruit.x.toFixed(0)}, ${fruit.y.toFixed(0)}) | spd=${speed.toFixed(0)} | wallB=${fruit.wallBounces}`,
+      `Fruit: ${fruit.fruitKey.toUpperCase()} [${fruit.trait}] g=${(fruit.gravityScale ?? 1).toFixed(2)}x drag=${(fruit.airDrag ?? 0.12).toFixed(2)} rest=${(fruit.restitution ?? 0.64).toFixed(2)}`,
       `Aim: ${aim.active ? `${Math.round(aim.power * 100)}% @ ${-aim.angleDeg}°` : 'idle'} | g=${PHYSICS.GRAVITY}`,
       `Viewport: ${viewport.viewWidth}x${viewport.viewHeight} | DPR: ${viewport.dpr.toFixed(2)} | Ptr: (${input.pointer.x.toFixed(0)}, ${input.pointer.y.toFixed(0)})`,
     ];

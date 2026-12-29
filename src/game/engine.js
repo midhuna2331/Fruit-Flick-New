@@ -1,4 +1,4 @@
-import { AssetManager, FRUIT_DEFS } from './assets.js';
+import { AssetManager, FRUIT_DEFS, getFruitDef, isFruitMatch } from './assets.js';
 import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
 import {
@@ -340,11 +340,20 @@ export class GameEngine {
   }
 
   createFruitBody(fruitKey) {
-    const def = FRUIT_DEFS[fruitKey] ?? FRUIT_DEFS.apple;
+    const def = getFruitDef(fruitKey);
     return {
       fruitKey: def.key,
+      label: def.label,
+      trait: def.trait,
+      accentColor: def.accentColor,
+      basePoints: def.points,
       radius: def.radius,
-      phase: 'ready', // 'ready' | 'aiming' | 'flying' | 'settled' | 'caught'
+      weight: def.weight,
+      gravityScale: def.gravityScale,
+      airDrag: def.airDrag,
+      restitution: def.restitution,
+      spinFactor: def.spinFactor,
+      phase: 'ready', // 'ready' | 'aiming' | 'flying' | 'settled' | 'caught' | 'destroyed'
       x: this.launchAnchor.x,
       y: this.launchAnchor.y,
       prevX: this.launchAnchor.x,
@@ -780,6 +789,10 @@ export class GameEngine {
           maxDots: 24,
           maxBounces: 1,
           maxTime: 1.9,
+          gravityScale: this.fruit.gravityScale,
+          airDrag: this.fruit.airDrag,
+          restitution: this.fruit.restitution,
+          spinFactor: this.fruit.spinFactor,
         }
       );
     } else {
@@ -811,7 +824,7 @@ export class GameEngine {
     f.vy = vy;
     f.prevX = f.x;
     f.prevY = f.y;
-    f.angularVel = clamp(vx * PHYSICS.LAUNCH_SPIN_FACTOR, -8.5, 8.5);
+    f.angularVel = clamp(vx * (f.spinFactor ?? PHYSICS.LAUNCH_SPIN_FACTOR), -10, 10);
     f.bounces = 0;
     f.wallBounces = 0;
     f.flightTime = 0;
@@ -854,15 +867,16 @@ export class GameEngine {
       if (!hit) continue;
 
       if (hit.type === 'mouth') {
-        if (basket.fruitType === f.fruitKey) {
-          const def = FRUIT_DEFS[f.fruitKey];
+        if (isFruitMatch(f.fruitKey, basket.fruitType)) {
+          const def = getFruitDef(f.fruitKey);
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
           const movingBonus = basket.motion ? this.level.movingBonusPoints || 0 : 0;
           const streakBonus =
             this.state.streak >= 1 ? (this.level.streakBonusPoints || 0) * this.state.streak : 0;
           const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
+          const basePts = Math.max(this.level.pointsPerMatch, def.points ?? 10);
           const pts = Math.round(
-            (this.level.pointsPerMatch + bankBonus + movingBonus + streakBonus) * scoreMult
+            (basePts + bankBonus + movingBonus + streakBonus) * scoreMult
           );
 
           f.phase = 'caught';
@@ -1091,10 +1105,10 @@ export class GameEngine {
       if (b.shakeTimer > 0) {
         b.shakeTimer = Math.max(0, b.shakeTimer - step);
       }
-      const shouldHighlight =
+        const shouldHighlight =
         !this.pendingEnd &&
         (f.phase === 'ready' || f.phase === 'aiming' || f.phase === 'flying') &&
-        b.fruitType === f.fruitKey;
+        isFruitMatch(f.fruitKey, b.fruitType);
       const targetHl = shouldHighlight ? 1 : 0;
       b.highlight += (targetHl - b.highlight) * Math.min(1, step * 7);
     }

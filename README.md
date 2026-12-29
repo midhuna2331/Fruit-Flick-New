@@ -24,9 +24,18 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
 3. **Colorful Fruit Market** (Level 3 — unlocks after completing Level 2)
    - Festive sunlit town-square bazaar background with striped bunting, pastel shops, hanging lanterns & cobblestone plaza
    - Unique **center-stage bi-directional launch stand** (`PLAZA`) firing both **left and right**
-   - 4 organized matching stall baskets under color-coded striped awnings: **APPLES**, **ORANGES**, **MELONS**, and **BANANAS**
+   - 4 organized matching stall baskets under color-coded striped awnings: **APPLES** (`CLASSIC`), **ORANGES** (`BOUNCY`), **BERRIES / STRAWBERRIES** (`LIGHT`), and **BANANAS** (`SPIN`)
    - Patrolling overhead **SIGN** barrier (`x: 485..795`)
    - Match **7** fruits in **12 shots** & **70 seconds** (`targetScore: 175`, `targetAccuracy: 70%`)
+
+## Fruit Types & Physics Identities
+
+| Fruit | Identity Color | Trait | Gravity | Drag | Bounce | Spin | Base Pts |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Apple** | Crimson (`#ef4444`) | `CLASSIC` | `1.00×` | `0.12` | `0.64` | `0.0085` | `10` |
+| **Orange** | Tangerine (`#f97316`) | `BOUNCY` | `1.08×` | `0.10` | `0.72` | `0.0095` | `10` |
+| **Strawberry** | Berry Rose (`#e11d48`) | `LIGHT` | `0.88×` | `0.15` | `0.56` | `0.0110` | `14` |
+| **Banana** | Golden (`#eab308`) | `SPIN` | `0.95×` | `0.11` | `0.60` | `0.0125` | `12` |
 
 ## Controls
 
