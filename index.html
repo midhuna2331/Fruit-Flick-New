@@ -6,7 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="description" content="Fruit Flick — Fruit Garden Tutorial & Moving Fruit Factory." />
+    <meta
+      name="description"
+      content="Fruit Flick — Fruit Garden, Moving Fruit Factory, and Starlight Orchard."
+    />
     <title>Fruit Flick</title>
     <link rel="icon" type="image/svg+xml" href="./assets/images/favicon.svg" />
     <link rel="stylesheet" href="./src/styles/main.css" />
@@ -88,7 +91,12 @@
         <!-- Menu Overlay -->
         <div id="overlay-menu" class="overlay" data-overlay="menu">
           <div class="overlay-card">
-            <div class="level-tag" id="menu-level-tag">Fruit Garden Tutorial</div>
+            <div class="menu-top-row">
+              <div class="level-tag" id="menu-level-tag">Fruit Garden Tutorial</div>
+              <div class="total-stars-pill" id="total-stars-pill" title="Total stars earned">
+                ★ 0/9
+              </div>
+            </div>
             <h1 class="title">Fruit Flick</h1>
             <p class="subtitle" id="menu-level-desc">
               Match 5 apples &amp; oranges into their baskets in 10 shots &amp; 60 seconds!
@@ -100,16 +108,30 @@
                 type="button"
                 data-level-id="fruit-garden-tutorial"
               >
-                1 · Garden
+                <span class="level-chip-title">1 · Garden</span>
+                <span class="level-chip-stars" data-stars-for="fruit-garden-tutorial">☆☆☆</span>
               </button>
               <button
                 class="level-chip"
                 type="button"
                 data-level-id="moving-fruit-factory"
               >
-                2 · Factory
+                <span class="level-chip-title">2 · Factory</span>
+                <span class="level-chip-stars" data-stars-for="moving-fruit-factory">☆☆☆</span>
+              </button>
+              <button
+                class="level-chip locked"
+                type="button"
+                data-level-id="starlight-orchard"
+                aria-disabled="true"
+                title="Complete Level 2 to unlock"
+              >
+                <span class="level-chip-title">3 · Starlight</span>
+                <span class="level-chip-stars" data-stars-for="starlight-orchard">LOCKED</span>
               </button>
             </div>
+
+            <div class="menu-objectives" id="menu-objectives"></div>
 
             <div class="difficulty-picker" role="group" aria-label="Basket speed & difficulty">
               <button class="diff-chip active" type="button" data-difficulty-id="normal">
@@ -124,7 +146,7 @@
             </div>
 
             <button id="start-btn" class="btn-primary" type="button">Play!</button>
-            <p class="hint">Drag aim · Esc cancel · P pause · M sound · Click speed pill anytime</p>
+            <p class="hint">Drag aim · Esc cancel · P pause · S speed · M sound</p>
           </div>
         </div>
 
@@ -141,12 +163,25 @@
           </div>
         </div>
 
-        <!-- Win / Lose Overlay -->
+        <!-- Success / Failure Overlay -->
         <div id="overlay-gameover" class="overlay hidden" data-overlay="gameover">
           <div class="overlay-card" id="result-card">
             <div class="level-tag" id="result-tag">Fruit Garden Tutorial</div>
             <h2 class="title" id="result-title">You Win!</h2>
+
+            <div class="star-row" id="result-stars" aria-label="Star rewards">
+              <span class="star-slot">★</span>
+              <span class="star-slot">★</span>
+              <span class="star-slot">★</span>
+            </div>
+
+            <div class="unlock-banner hidden" id="unlock-banner">
+              Level 3 Unlocked: Starlight Orchard!
+            </div>
+
             <p class="subtitle" id="result-subtitle">Awesome aim across the orchard!</p>
+
+            <ul class="objectives-list" id="objectives-list" aria-label="Level objectives"></ul>
 
             <div class="result-grid">
               <div class="result-stat">

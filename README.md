@@ -19,6 +19,10 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Adjustable speed / difficulty presets (**Normal `1.0×`**, **Fast `1.35×`**, **Turbo `1.7×`**) switching basket speed, obstacle patterns, and score multipliers
    - Live **shot tracking pips** (match, miss, hazard, flying, pending), streak bonuses, and final accuracy %
    - Match **5** fruits in **9 shots** & **55 seconds** (`+15` match, `+5` moving bonus, `+10` bank bonus, `+5 × streak`)
+   - **Objectives & Star Rewards**: 1★ Match 5 · 2★ Score `120+` or Accuracy `65%+` · 3★ Both — completing Level 2 automatically unlocks **Level 3**
+
+3. **Starlight Orchard** (Level 3 — unlocks after completing Level 2)
+   - Twilight indigo factory finale: match **6** fruits in **8 shots** & **50 seconds** with faster moving tracks and hazards (`targetScore: 165`, `targetAccuracy: 75%`)
 
 ## Controls
 

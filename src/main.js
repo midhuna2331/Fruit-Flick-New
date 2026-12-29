@@ -1,5 +1,5 @@
 import { GameEngine } from './game/engine.js';
-import { getNextLevel } from './game/levels.js';
+import { LEVELS, getNextLevel } from './game/levels.js';
 import { GameState } from './game/state.js';
 
 const appEl = document.getElementById('app');
@@ -24,13 +24,18 @@ const overlays = {
 
 const menuLevelTagEl = document.getElementById('menu-level-tag');
 const menuLevelDescEl = document.getElementById('menu-level-desc');
+const totalStarsPillEl = document.getElementById('total-stars-pill');
+const menuObjectivesEl = document.getElementById('menu-objectives');
 const levelChipEls = Array.from(document.querySelectorAll('.level-chip'));
 const diffChipEls = Array.from(document.querySelectorAll('.diff-chip'));
 
 const resultCardEl = document.getElementById('result-card');
 const resultTagEl = document.getElementById('result-tag');
 const resultTitleEl = document.getElementById('result-title');
+const resultStarsEl = document.getElementById('result-stars');
+const unlockBannerEl = document.getElementById('unlock-banner');
 const resultSubtitleEl = document.getElementById('result-subtitle');
+const objectivesListEl = document.getElementById('objectives-list');
 const finalScoreEl = document.getElementById('final-score');
 const finalMatchesEl = document.getElementById('final-matches');
 const finalAccuracyEl = document.getElementById('final-accuracy');
@@ -45,11 +50,18 @@ const nextLevelBtn = document.getElementById('next-level-btn');
 const playAgainBtn = document.getElementById('play-again-btn');
 const gameOverMenuBtn = document.getElementById('gameover-menu-btn');
 
+let latestProgress = null;
+
 function formatClock(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function renderStarsText(stars) {
+  const n = Math.max(0, Math.min(3, Math.floor(stars || 0)));
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
 }
 
 function syncShotTracker(history) {
@@ -67,8 +79,36 @@ function syncShotTracker(history) {
 
   for (let i = 0; i < history.length; i += 1) {
     const dot = shotTrackerEl.children[i];
-    const state = history[i];
-    dot.className = `shot-dot ${state}`;
+    dot.className = `shot-dot ${history[i]}`;
+  }
+}
+
+function syncProgressUi(snapshot) {
+  if (!snapshot) return;
+  latestProgress = snapshot;
+
+  const maxStars = LEVELS.length * 3;
+  totalStarsPillEl.textContent = `★ ${snapshot.totalStars}/${maxStars}`;
+
+  for (const chip of levelChipEls) {
+    const id = chip.dataset.levelId;
+    const unlocked = snapshot.unlockedLevels.includes(id);
+    chip.classList.toggle('locked', !unlocked);
+    chip.setAttribute('aria-disabled', String(!unlocked));
+
+    const starsEl = chip.querySelector(`[data-stars-for="${id}"]`);
+    if (!starsEl) continue;
+
+    if (!unlocked) {
+      starsEl.textContent = 'LOCKED';
+      chip.title = 'Complete the previous level to unlock';
+    } else {
+      const entry = snapshot.levels[id];
+      starsEl.textContent = renderStarsText(entry?.bestStars || 0);
+      chip.title = entry?.completed
+        ? `Best: ${entry.bestScore} pts · ${entry.bestAccuracy}%`
+        : 'Ready to play';
+    }
   }
 }
 
@@ -81,14 +121,32 @@ function syncDifficultyUi(difficultyId, label) {
   }
 }
 
-function syncLevelUi(level) {
+function syncLevelUi(level, progressSnapshot) {
   appEl.dataset.theme = level.theme || 'orchard';
   menuLevelTagEl.textContent = level.name;
   menuLevelDescEl.textContent = level.description;
   resultTagEl.textContent = level.name;
 
+  // Compact objectives preview on the Menu card
+  menuObjectivesEl.innerHTML = '';
+  const items = [
+    `★ Match ${level.targetMatches}`,
+    `★★ Score ${level.targetScore}+`,
+    `★★★ Accuracy ${level.targetAccuracy}%+`,
+  ];
+  for (const label of items) {
+    const pill = document.createElement('span');
+    pill.className = 'menu-obj-pill';
+    pill.textContent = label;
+    menuObjectivesEl.appendChild(pill);
+  }
+
   for (const chip of levelChipEls) {
     chip.classList.toggle('active', chip.dataset.levelId === level.id);
+  }
+
+  if (progressSnapshot) {
+    syncProgressUi(progressSnapshot);
   }
 }
 
@@ -108,12 +166,39 @@ function syncHud(data) {
 function syncResultOverlay(data) {
   const isWin = data.outcome === 'win';
   const nextLevel = isWin ? getNextLevel(data.levelId) : null;
+  const nextUnlocked =
+    nextLevel && latestProgress?.unlockedLevels?.includes(nextLevel.id);
 
   resultCardEl.classList.toggle('win', isWin);
   resultCardEl.classList.toggle('lose', !isWin);
 
+  // Star rewards row
+  const starSlots = resultStarsEl.querySelectorAll('.star-slot');
+  starSlots.forEach((slot, idx) => {
+    slot.classList.toggle('earned', isWin && idx < (data.starsEarned || 0));
+  });
+
+  // Unlock celebration banner when Level 3 unlocks automatically
+  if (data.newlyUnlockedLevel) {
+    unlockBannerEl.textContent = `Unlocked ${data.newlyUnlockedLevel.shortName}: ${data.newlyUnlockedLevel.name}!`;
+    unlockBannerEl.classList.remove('hidden');
+  } else {
+    unlockBannerEl.classList.add('hidden');
+  }
+
+  // Objectives checklist
+  objectivesListEl.innerHTML = '';
+  if (Array.isArray(data.objectives)) {
+    for (const obj of data.objectives) {
+      const li = document.createElement('li');
+      li.className = `objective-row${obj.met ? ' met' : ''}`;
+      li.innerHTML = `<span>${obj.met ? '✓' : '○'} ${obj.label}</span><strong>${obj.current}</strong>`;
+      objectivesListEl.appendChild(li);
+    }
+  }
+
   if (isWin) {
-    resultTitleEl.textContent = 'You Win!';
+    resultTitleEl.textContent = data.starsEarned === 3 ? 'Perfect!' : 'Level Clear!';
     resultSubtitleEl.textContent =
       `Matched ${data.matches} fruits with ${data.shotsLeft} shots & ${formatClock(data.timeLeft)} left!`;
     if (data.bonusScore > 0) {
@@ -125,18 +210,20 @@ function syncResultOverlay(data) {
   } else {
     resultTitleEl.textContent = data.endReason === 'time' ? "Time's Up!" : 'Out of Shots!';
     resultSubtitleEl.textContent =
-      `You matched ${data.matches}/${data.targetMatches} fruits. Give it another try!`;
+      `You matched ${data.matches}/${data.targetMatches} fruits. Replay to earn stars!`;
     bonusNoteEl.classList.add('hidden');
   }
 
-  if (nextLevel) {
+  if (nextLevel && nextUnlocked) {
     nextLevelBtn.textContent = `Play ${nextLevel.shortName} →`;
     nextLevelBtn.dataset.levelId = nextLevel.id;
     nextLevelBtn.classList.remove('hidden');
+    playAgainBtn.textContent = 'Replay';
     playAgainBtn.classList.remove('btn-primary');
     playAgainBtn.classList.add('btn-secondary');
   } else {
     nextLevelBtn.classList.add('hidden');
+    playAgainBtn.textContent = isWin ? 'Replay' : 'Try Again';
     playAgainBtn.classList.remove('btn-secondary');
     playAgainBtn.classList.add('btn-primary');
   }
@@ -171,8 +258,11 @@ const engine = new GameEngine({
   onHudChange(data) {
     syncHud(data);
   },
-  onLevelChange(level) {
-    syncLevelUi(level);
+  onLevelChange(level, progressSnapshot) {
+    syncLevelUi(level, progressSnapshot);
+  },
+  onProgressChange(progressSnapshot) {
+    syncProgressUi(progressSnapshot);
   },
   onStateChange(nextState, _prevState, data) {
     syncOverlays(nextState, data);
@@ -188,8 +278,10 @@ const engine = new GameEngine({
 
 for (const chip of levelChipEls) {
   chip.addEventListener('click', () => {
-    engine.audio.play('button');
-    engine.selectLevel(chip.dataset.levelId, false);
+    const selected = engine.selectLevel(chip.dataset.levelId, false);
+    if (selected) {
+      engine.audio.play('button');
+    }
   });
 }
 

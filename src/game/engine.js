@@ -5,10 +5,12 @@ import {
   DIFFICULTY_ORDER,
   TUTORIAL_LEVEL,
   buildShotQueue,
+  evaluateLevelObjectives,
   getDifficultyPreset,
   getLevelById,
   getShotFruit,
 } from './levels.js';
+import { ProgressManager } from './progress.js';
 import {
   DEFAULT_BOUNDS,
   PHYSICS,
@@ -49,6 +51,7 @@ export class GameEngine {
     onHudChange,
     onStateChange,
     onLevelChange,
+    onProgressChange,
     onDebugChange,
     onMuteChange,
     onAssetsProgress,
@@ -62,6 +65,7 @@ export class GameEngine {
       onHudChange,
       onStateChange,
       onLevelChange,
+      onProgressChange,
       onDebugChange,
       onMuteChange,
       onAssetsProgress,
@@ -77,6 +81,7 @@ export class GameEngine {
     };
 
     this.stateManager = new StateManager();
+    this.progress = new ProgressManager();
     this.assets = new AssetManager();
     this.audio = new AudioManager();
     this.viewport = new Viewport(canvas, {
@@ -183,11 +188,16 @@ export class GameEngine {
 
   selectLevel(levelOrId, autoStart = false) {
     const nextLevel = typeof levelOrId === 'string' ? getLevelById(levelOrId) : levelOrId;
+    if (!this.progress.isUnlocked(nextLevel.id)) {
+      this.audio.play('miss');
+      return false;
+    }
+
     this.level = nextLevel;
     this.stateManager.resetRun(this.level);
     this.resetRunEntities();
     this.input.reset();
-    this.callbacks.onLevelChange?.(this.level);
+    this.callbacks.onLevelChange?.(this.level, this.progress.getSnapshot());
     this.notifyHud();
 
     if (autoStart) {
@@ -197,6 +207,7 @@ export class GameEngine {
     } else {
       this.renderFrame();
     }
+    return true;
   }
 
   createBaskets() {
@@ -436,6 +447,27 @@ export class GameEngine {
       this.audio.play('gameOver');
     }
 
+    // Evaluate objectives & 0–3 star rewards from final round metrics
+    const evaluation = evaluateLevelObjectives(this.level, {
+      matches: this.state.matches,
+      score: this.state.score,
+      accuracyPct: this.state.accuracyPct,
+    });
+    this.state.starsEarned = outcome === 'win' ? evaluation.stars : 0;
+    this.state.objectives = evaluation.objectives;
+
+    // Persist best progress & automatically unlock dependent level (e.g., Level 3 after Level 2!)
+    const { newlyUnlockedLevel } = this.progress.recordResult(this.level, {
+      outcome,
+      score: this.state.score,
+      stars: this.state.starsEarned,
+      accuracyPct: this.state.accuracyPct,
+    });
+    this.state.newlyUnlockedLevel = newlyUnlockedLevel
+      ? { id: newlyUnlockedLevel.id, name: newlyUnlockedLevel.name, shortName: newlyUnlockedLevel.shortName }
+      : null;
+
+    this.callbacks.onProgressChange?.(this.progress.getSnapshot());
     this.notifyHud();
     this.stateManager.transition(GameState.GAME_OVER);
   }
@@ -467,7 +499,8 @@ export class GameEngine {
     this.input.attach();
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    this.callbacks.onLevelChange?.(this.level);
+    this.callbacks.onLevelChange?.(this.level, this.progress.getSnapshot());
+    this.callbacks.onProgressChange?.(this.progress.getSnapshot());
     this.notifyHud();
     this.callbacks.onStateChange?.(this.state.status, null, this.state);
     this.callbacks.onDebugChange?.(this.debug.enabled);

@@ -66,11 +66,16 @@ export const TUTORIAL_LEVEL = Object.freeze({
   maxShots: 10,
   timeLimit: 60,
   targetMatches: 5,
+  targetScore: 50,
+  targetAccuracy: 55,
   pointsPerMatch: 10,
   bankBonusPoints: 5,
   movingBonusPoints: 0,
+  streakBonusPoints: 0,
   timeBonusPerSecond: 1,
   shotBonusPerLeft: 5,
+  lockedByDefault: false,
+  unlockAfter: null,
   launchAnchor: { x: 205, y: 500 },
   launchPoints: [
     { id: 'pad-meadow', label: 'LAUNCH', x: 205, y: 500, style: 'slingshot' },
@@ -122,12 +127,16 @@ export const FACTORY_LEVEL = Object.freeze({
   maxShots: 9,
   timeLimit: 55,
   targetMatches: 5,
+  targetScore: 120,
+  targetAccuracy: 65,
   pointsPerMatch: 15,
   bankBonusPoints: 10,
   movingBonusPoints: 5,
   streakBonusPoints: 5,
   timeBonusPerSecond: 1,
   shotBonusPerLeft: 5,
+  lockedByDefault: false,
+  unlockAfter: null,
   launchAnchor: { x: 175, y: 516 },
   launchPoints: [
     { id: 'pad-lower', label: 'DECK A', x: 175, y: 516, style: 'factory-pad' },
@@ -250,7 +259,216 @@ export const FACTORY_LEVEL = Object.freeze({
   ],
 });
 
-export const LEVELS = Object.freeze([TUTORIAL_LEVEL, FACTORY_LEVEL]);
+export const STARLIGHT_LEVEL = Object.freeze({
+  id: 'starlight-orchard',
+  order: 3,
+  name: 'Starlight Orchard',
+  shortName: 'Level 3',
+  bgKey: 'bg:factory',
+  theme: 'starlight',
+  description: 'Match 6 fruits in 8 shots & 50 seconds under turbo factory hazards!',
+  fruitTypes: ['apple', 'orange', 'watermelon'],
+  spawnMode: 'balanced',
+  spawnWeights: {
+    apple: 1.0,
+    orange: 1.0,
+    watermelon: 1.0,
+  },
+  maxShots: 8,
+  timeLimit: 50,
+  targetMatches: 6,
+  targetScore: 165,
+  targetAccuracy: 75,
+  pointsPerMatch: 20,
+  bankBonusPoints: 12,
+  movingBonusPoints: 8,
+  streakBonusPoints: 6,
+  timeBonusPerSecond: 1,
+  shotBonusPerLeft: 6,
+  lockedByDefault: true,
+  unlockAfter: 'moving-fruit-factory',
+  launchAnchor: { x: 175, y: 516 },
+  launchPoints: [
+    { id: 'star-lower', label: 'DECK A', x: 175, y: 516, style: 'factory-pad' },
+    { id: 'star-upper', label: 'DECK B', x: 225, y: 316, style: 'factory-crane' },
+  ],
+  challenges: [
+    { id: 'moving', label: 'SPEED 1.0×', color: '#c084fc' },
+    { id: 'pattern', label: 'PULSE', color: '#f472b6' },
+    { id: 'pads', label: '2 LAUNCH DECKS', color: '#5eead4' },
+    { id: 'fruits', label: '3 FRUITS', color: '#fb7185' },
+  ],
+  obstacles: [
+    {
+      id: 'star-gate',
+      type: 'barrier',
+      spriteKey: 'obs:barrier',
+      label: 'GATE',
+      x: 452,
+      y: 356,
+      width: 40,
+      height: 132,
+      restitution: 0.82,
+      motion: {
+        mode: 'linear',
+        axis: 'y',
+        min: 220,
+        max: 496,
+        speedPx: 128,
+        direction: 1,
+        edgeEase: 32,
+        minEdgeFactor: 0.3,
+      },
+    },
+    {
+      id: 'star-saw',
+      type: 'hazard',
+      spriteKey: 'obs:hazard',
+      label: 'SAW',
+      x: 760,
+      y: 432,
+      radius: 32,
+      hitRadius: 27,
+      spinSpeed: 6.4,
+      motion: {
+        mode: 'linear',
+        axis: 'x',
+        min: 560,
+        max: 930,
+        speedPx: 152,
+        direction: -1,
+        edgeEase: 34,
+        minEdgeFactor: 0.3,
+      },
+    },
+  ],
+  baskets: [
+    {
+      id: 'star-apple',
+      fruitType: 'apple',
+      label: 'APPLES',
+      accent: '#ef4444',
+      badgeBg: '#fee2e2',
+      x: 760,
+      y: 282,
+      width: 170,
+      height: 100,
+      motion: {
+        mode: 'linear',
+        axis: 'x',
+        min: 575,
+        max: 955,
+        speedPx: 175,
+        direction: 1,
+        edgeEase: 36,
+        minEdgeFactor: 0.3,
+      },
+    },
+    {
+      id: 'star-orange',
+      fruitType: 'orange',
+      label: 'ORANGES',
+      accent: '#f97316',
+      badgeBg: '#ffedd5',
+      x: 760,
+      y: 578,
+      width: 170,
+      height: 100,
+      motion: {
+        mode: 'linear',
+        axis: 'x',
+        min: 540,
+        max: 945,
+        speedPx: 210,
+        direction: -1,
+        edgeEase: 36,
+        minEdgeFactor: 0.3,
+      },
+    },
+    {
+      id: 'star-watermelon',
+      fruitType: 'watermelon',
+      label: 'MELONS',
+      accent: '#e11d48',
+      badgeBg: '#ffe4e6',
+      x: 1146,
+      y: 410,
+      width: 164,
+      height: 98,
+      motion: {
+        mode: 'linear',
+        axis: 'y',
+        min: 245,
+        max: 542,
+        speedPx: 145,
+        direction: 1,
+        edgeEase: 32,
+        minEdgeFactor: 0.3,
+      },
+    },
+  ],
+});
+
+export const LEVELS = Object.freeze([TUTORIAL_LEVEL, FACTORY_LEVEL, STARLIGHT_LEVEL]);
+
+/**
+ * Evaluates a level's objectives and returns checklist rows + 0–3 star reward.
+ */
+export function evaluateLevelObjectives(level, stats) {
+  const matches = Number(stats.matches) || 0;
+  const score = Number(stats.score) || 0;
+  const accuracyPct = Number(stats.accuracyPct) || 0;
+
+  const targetMatches = level.targetMatches ?? 5;
+  const targetScore = level.targetScore ?? 50;
+  const targetAccuracy = level.targetAccuracy ?? 60;
+
+  const goalMet = matches >= targetMatches;
+  const scoreMet = score >= targetScore;
+  const accuracyMet = accuracyPct >= targetAccuracy;
+
+  const objectives = [
+    {
+      id: 'matches',
+      label: `Match ${targetMatches} fruits`,
+      current: `${matches}/${targetMatches}`,
+      met: goalMet,
+      required: true,
+    },
+    {
+      id: 'score',
+      label: `Score ${targetScore}+ pts`,
+      current: `${score}/${targetScore}`,
+      met: scoreMet,
+      required: false,
+    },
+    {
+      id: 'accuracy',
+      label: `Accuracy ${targetAccuracy}%+`,
+      current: `${accuracyPct}%/${targetAccuracy}%`,
+      met: accuracyMet,
+      required: false,
+    },
+  ];
+
+  let stars = 0;
+  if (goalMet) {
+    stars = 1;
+    if (scoreMet && accuracyMet) {
+      stars = 3;
+    } else if (scoreMet || accuracyMet) {
+      stars = 2;
+    }
+  }
+
+  return {
+    objectives,
+    stars,
+    goalMet,
+    scoreMet,
+    accuracyMet,
+  };
+}
 
 export function getLevelById(id) {
   return LEVELS.find((lvl) => lvl.id === id) ?? TUTORIAL_LEVEL;

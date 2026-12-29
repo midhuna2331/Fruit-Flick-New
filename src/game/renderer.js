@@ -81,7 +81,8 @@ export class Renderer {
       onCustomRender,
     } = snapshot;
 
-    const isFactory = level.theme === 'factory';
+    const isFactory = level.theme === 'factory' || level.theme === 'starlight';
+    const isStarlight = level.theme === 'starlight';
     this.configureContext();
 
     // 1. Level-specific full-bleed cartoon background
@@ -91,6 +92,12 @@ export class Renderer {
       drawCoverImage(ctx, bgImg, 0, 0, viewport.viewWidth, viewport.viewHeight);
     } else {
       ctx.fillStyle = this.getFallbackGradient(viewport.viewHeight, level.theme);
+      ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
+    }
+
+    // Distinct twilight indigo atmospheric veil for Starlight Orchard (Level 3)
+    if (isStarlight) {
+      ctx.fillStyle = 'rgba(49, 16, 86, 0.36)';
       ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
     }
 

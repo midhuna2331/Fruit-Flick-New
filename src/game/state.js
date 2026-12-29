@@ -63,6 +63,9 @@ export function createInitialState(level = TUTORIAL_LEVEL, difficultyId = 'norma
     timeLeft: level.timeLimit,
     outcome: null, // 'win' | 'lose' | null
     endReason: null, // 'target' | 'shots' | 'time' | null
+    starsEarned: 0,
+    objectives: [],
+    newlyUnlockedLevel: null,
     elapsed: 0,
     frameCount: 0,
     lastTransitionAt: performance.now(),
@@ -136,6 +139,9 @@ export class StateManager {
     this.data.timeLeft = level.timeLimit;
     this.data.outcome = null;
     this.data.endReason = null;
+    this.data.starsEarned = 0;
+    this.data.objectives = [];
+    this.data.newlyUnlockedLevel = null;
     this.data.elapsed = 0;
     this.data.frameCount = 0;
   }
