@@ -33,7 +33,7 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Charred-slate & crimson industrial foundry with glowing furnace vents, animated rotating red siren cones, rising steam wisps, and drifting embers
    - 3 **smaller, faster moving baskets** (`138×84` / `134×82`: `APPLES`, `ORANGES`, `BERRIES`)
    - 2 staggered launch decks (`FORGE A` low floor & `FORGE B` high catwalk)
-   - 5 strategically positioned obstacles: twin counter-moving barrier gates (`GATE 1`, `GATE 2`), mid-corridor sweeping saw (`SAW 1`), vertical right-flank guard saw (`SAW 2`), and continuous **rotating paddle barrier** (`SPINNER`)
+   - 6 strategically positioned obstacles running **distinct patterns simultaneously**: `GATE 1` (`pulse`), `GATE 2` (`wave`), `ZIGZAG` mini-gate (2D diagonal bounce box), `SAW 1` (`patrol`), `SAW 2` (`pulse`), and `SPINNER` (continuous rotating paddle)
    - Hazard warning triangle indicators & `SMALL BASKETS` / `SPEED` / `PATTERN` / `FORGE 1/2` chips
    - Match **5** fruits in **10 shots** & **60 seconds** (`targetScore: 850`, `targetAccuracy: 70%`)
 

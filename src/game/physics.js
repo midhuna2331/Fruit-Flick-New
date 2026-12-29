@@ -396,9 +396,84 @@ export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1
     return;
   }
 
-  const pattern = obstacle.pattern || obstacle.motion?.pattern || 'patrol';
+  const pattern = obstacle.motion?.pattern || obstacle.pattern || 'patrol';
 
-  if (obstacle.motion && pattern === 'wave') {
+  if (obstacle.motion && pattern === 'zigzag') {
+    const {
+      minX = obstacle.x - 60,
+      maxX = obstacle.x + 60,
+      minY = obstacle.y - 40,
+      maxY = obstacle.y + 40,
+      speedX = 88,
+      speedY = 66,
+    } = obstacle.motion;
+
+    obstacle.prevX = obstacle.x;
+    obstacle.prevY = obstacle.y;
+
+    let dxDir = obstacle.zigDirX ?? (obstacle.motion.dirX >= 0 ? 1 : -1);
+    let dyDir = obstacle.zigDirY ?? (obstacle.motion.dirY >= 0 ? 1 : -1);
+
+    let nextX = obstacle.x + dxDir * speedX * speedMultiplier * step;
+    let nextY = obstacle.y + dyDir * speedY * speedMultiplier * step;
+    let nearEdge = false;
+
+    if (nextX >= maxX) {
+      nextX = maxX - (nextX - maxX);
+      dxDir = -1;
+      nearEdge = true;
+    } else if (nextX <= minX) {
+      nextX = minX + (minX - nextX);
+      dxDir = 1;
+      nearEdge = true;
+    }
+
+    if (nextY >= maxY) {
+      nextY = maxY - (nextY - maxY);
+      dyDir = -1;
+      nearEdge = true;
+    } else if (nextY <= minY) {
+      nextY = minY + (minY - nextY);
+      dyDir = 1;
+      nearEdge = true;
+    }
+
+    obstacle.x = clamp(nextX, minX, maxX);
+    obstacle.y = clamp(nextY, minY, maxY);
+    obstacle.vx = (obstacle.x - obstacle.prevX) / Math.max(step, 1 / 120);
+    obstacle.vy = (obstacle.y - obstacle.prevY) / Math.max(step, 1 / 120);
+    obstacle.zigDirX = dxDir;
+    obstacle.zigDirY = dyDir;
+    obstacle.patternHold = false;
+    obstacle.warningLevel = nearEdge ? 1 : Math.max(0, (obstacle.warningLevel ?? 0) - step * 3);
+  } else if (obstacle.motion && pattern === 'figure8') {
+    const {
+      minX = obstacle.x - 60,
+      maxX = obstacle.x + 60,
+      minY = obstacle.y - 36,
+      maxY = obstacle.y + 36,
+      speed = 1.6,
+      phase = 0,
+    } = obstacle.motion;
+
+    obstacle.prevX = obstacle.x;
+    obstacle.prevY = obstacle.y;
+
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    const ampX = (maxX - minX) * 0.5;
+    const ampY = (maxY - minY) * 0.5;
+
+    const ang = (obstacle.motionPhase ?? phase) + speed * speedMultiplier * step;
+    obstacle.motionPhase = ang;
+
+    obstacle.x = clamp(midX + Math.sin(ang) * ampX, minX, maxX);
+    obstacle.y = clamp(midY + Math.sin(ang * 2) * ampY, minY, maxY);
+    obstacle.vx = (obstacle.x - obstacle.prevX) / Math.max(step, 1 / 120);
+    obstacle.vy = (obstacle.y - obstacle.prevY) / Math.max(step, 1 / 120);
+    obstacle.patternHold = false;
+    obstacle.warningLevel = Math.abs(Math.sin(ang)) > 0.85 ? 0.75 : 0.2;
+  } else if (obstacle.motion && pattern === 'wave') {
     const { axis = 'x', min, max, speedPx = 110, phase = 0 } = obstacle.motion;
     const span = Math.max(1, max - min);
     const omega = (speedPx * 1.45 * speedMultiplier) / (span * 0.5);
@@ -448,6 +523,24 @@ export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1
 
   if (obstacle.hitTimer > 0) {
     obstacle.hitTimer = Math.max(0, obstacle.hitTimer - step);
+  }
+  if (obstacle.soundCooldown > 0) {
+    obstacle.soundCooldown = Math.max(0, obstacle.soundCooldown - step);
+  }
+  if (obstacle.patternHold) {
+    obstacle.warningLevel = 1;
+  } else if (!Number.isFinite(obstacle.warningLevel)) {
+    obstacle.warningLevel = 0;
+  } else if (pattern !== 'zigzag' && pattern !== 'figure8') {
+    const warnTarget =
+      obstacle.motion &&
+      Math.min(
+        Math.abs(obstacle[obstacle.motion.axis] - obstacle.motion.min),
+        Math.abs(obstacle.motion.max - obstacle[obstacle.motion.axis])
+      ) < 28
+        ? 0.85
+        : 0.15;
+    obstacle.warningLevel += (warnTarget - obstacle.warningLevel) * Math.min(1, step * 8);
   }
 }
 

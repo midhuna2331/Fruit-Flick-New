@@ -1250,9 +1250,35 @@ export class Renderer {
     }
 
     if (!obs.motion) return;
+    const pattern = obs.motion.pattern || obs.pattern || 'patrol';
     const { axis, min, max } = obs.motion;
 
     ctx.save();
+    if (pattern === 'zigzag' || pattern === 'figure8') {
+      const { minX, maxX, minY, maxY } = obs.motion;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.48)';
+      ctx.setLineDash([7, 7]);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fb923c';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 2;
+      for (const [cx, cy] of [
+        [minX, minY],
+        [maxX, minY],
+        [minX, maxY],
+        [maxX, maxY],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (axis === 'y') {
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
       ctx.setLineDash([8, 8]);
@@ -1443,6 +1469,18 @@ export class Renderer {
 
     // Brief warm white flash when struck
     // Brief warm white flash when struck, or golden telegraph ring while pulsing/holding
+    // Brief warm white flash when struck, or pulsing warning glow near reversals/holds
+    if ((obs.warningLevel ?? 0) > 0.45 && obs.type === 'barrier') {
+      ctx.save();
+      ctx.globalAlpha = (obs.warningLevel - 0.3) * 0.65;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(x - obs.width * 0.5 - 5, y - obs.height * 0.5 - 5, obs.width + 10, obs.height + 10, 12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (obs.patternHold) {
       ctx.save();
       ctx.strokeStyle = '#fde047';

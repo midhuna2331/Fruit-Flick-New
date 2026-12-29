@@ -475,7 +475,7 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
   challenges: [
     { id: 'small', label: 'SMALL BASKETS', color: '#fb923c' },
     { id: 'moving', label: 'SPEED 1.0×', color: '#facc15' },
-    { id: 'pattern', label: 'PATROL', color: '#ef4444' },
+    { id: 'barriers', label: '6 OBSTACLES', color: '#ef4444' },
     { id: 'pads', label: 'FORGE 1/2', color: '#5eead4' },
   ],
   obstacles: [
@@ -491,6 +491,7 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
       restitution: 0.82,
       motion: {
         mode: 'linear',
+        pattern: 'pulse',
         axis: 'y',
         min: 225,
         max: 365,
@@ -512,6 +513,7 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
       restitution: 0.82,
       motion: {
         mode: 'linear',
+        pattern: 'wave',
         axis: 'y',
         min: 445,
         max: 545,
@@ -519,6 +521,28 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
         direction: -1,
         edgeEase: 28,
         minEdgeFactor: 0.3,
+      },
+    },
+    {
+      id: 'danger-gate-zigzag',
+      type: 'barrier',
+      spriteKey: 'obs:barrier',
+      label: 'ZIGZAG',
+      x: 320,
+      y: 165,
+      width: 30,
+      height: 68,
+      restitution: 0.84,
+      motion: {
+        pattern: 'zigzag',
+        minX: 278,
+        maxX: 364,
+        minY: 120,
+        maxY: 214,
+        speedX: 84,
+        speedY: 66,
+        dirX: 1,
+        dirY: 1,
       },
     },
     {
@@ -533,6 +557,7 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
       spinSpeed: 7.2,
       motion: {
         mode: 'linear',
+        pattern: 'patrol',
         axis: 'x',
         min: 580,
         max: 915,
@@ -554,6 +579,7 @@ export const DANGER_FACTORY_LEVEL = Object.freeze({
       spinSpeed: -7.8,
       motion: {
         mode: 'linear',
+        pattern: 'pulse',
         axis: 'y',
         min: 315,
         max: 495,

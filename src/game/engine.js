@@ -338,7 +338,11 @@ export class GameEngine {
       rotationDir: def.direction >= 0 ? 1 : -1,
       angularVel: 0,
       holdTimer: 0,
+      soundCooldown: 0,
+      warningLevel: 0,
       patternHold: false,
+      zigDirX: def.motion?.dirX >= 0 ? 1 : -1,
+      zigDirY: def.motion?.dirY >= 0 ? 1 : -1,
       prevX: def.x,
       prevY: def.y,
       vx: 0,
@@ -1104,50 +1108,74 @@ export class GameEngine {
   handleObstacleCollisions(f) {
     if (f.phase !== 'flying' || this.obstacles.length === 0) return false;
 
-    for (const obs of this.obstacles) {
-      const hit = resolveObstacleCollision(f, obs, PHYSICS);
-      if (!hit) continue;
+    const MAX_COLLISION_PASSES = 3;
+    let totalBarrierHits = 0;
 
-      if (hit.type === 'hazard') {
-        const def = FRUIT_DEFS[f.fruitKey];
-        f.phase = 'destroyed';
-        f.alpha = 0;
-        f.vx = 0;
-        f.vy = 0;
-        f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : 0.62;
+    for (let pass = 0; pass < MAX_COLLISION_PASSES; pass += 1) {
+      let anyHit = false;
 
-        obs.hitTimer = 0.28;
-        obs.scaleX = 1.24;
-        obs.scaleY = 1.24;
+      for (const obs of this.obstacles) {
+        const hit = resolveObstacleCollision(f, obs, PHYSICS);
+        if (!hit) continue;
 
-        this.hitstopTimer = 0.06;
-        this.triggerScreenShake(12);
-        this.spawnImpact(hit.x, hit.y, '#ef4444', 90, 0.36, true);
-        this.spawnParticles(hit.x, hit.y, def.juiceColor, '#fde047', 18, 420);
-        this.spawnPopup('SPLAT!', hit.x, hit.y - 36, '#fca5a5', 1.2);
-        this.audio.play('hazard');
-        this.stateManager.recordShotResult(this.shotIndex, 'hazard');
-        this.notifyHud();
-        return true;
+        anyHit = true;
+
+        if (hit.type === 'hazard') {
+          const def = getFruitDef(f.fruitKey);
+          f.phase = 'destroyed';
+          f.alpha = 0;
+          f.vx = 0;
+          f.vy = 0;
+          f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : 0.62;
+
+          obs.hitTimer = 0.28;
+          obs.scaleX = 1.24;
+          obs.scaleY = 1.24;
+
+          this.hitstopTimer = 0.06;
+          this.triggerScreenShake(12);
+          this.spawnImpact(hit.x, hit.y, '#ef4444', 90, 0.36, true);
+          this.spawnParticles(hit.x, hit.y, def.juiceColor, '#fde047', 18, 420);
+          this.spawnPopup('SPLAT!', hit.x, hit.y - 36, '#fca5a5', 1.2);
+          this.audio.play('hazard');
+          this.stateManager.recordShotResult(this.shotIndex, 'hazard');
+          this.notifyHud();
+          return true;
+        }
+
+        if (hit.type === 'barrier') {
+          totalBarrierHits += 1;
+          f.bounces += 1;
+          f.wallBounces += 1;
+          obs.hitTimer = 0.2;
+          obs.scaleX = 1.18;
+          obs.scaleY = 0.92;
+
+          const squash = clamp(hit.impactSpeed / 780, 0.1, 0.28);
+          f.scaleX = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 - squash : 1 + squash;
+          f.scaleY = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 + squash : 1 - squash;
+
+          if ((obs.soundCooldown ?? 0) <= 0) {
+            obs.soundCooldown = 0.09;
+            this.triggerScreenShake(clamp(hit.impactSpeed / 140, 3, 8));
+            this.spawnImpact(hit.x, hit.y, '#fde047', 58, 0.25, true);
+            this.spawnParticles(hit.x, hit.y, '#fde047', '#fff9eb', 9, 240);
+            this.spawnPopup('CLANG!', hit.x, hit.y - 34, '#fde047', 0.92);
+            this.audio.play('clang');
+          }
+        }
       }
 
-      if (hit.type === 'barrier') {
-        f.bounces += 1;
-        f.wallBounces += 1;
-        obs.hitTimer = 0.2;
-        obs.scaleX = 1.18;
-        obs.scaleY = 0.92;
+      // Clamp back inside arena bounds after each resolution pass
+      sanitizeFruitState(f, this.bounds, PHYSICS);
 
-        const squash = clamp(hit.impactSpeed / 780, 0.1, 0.28);
-        f.scaleX = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 - squash : 1 + squash;
-        f.scaleY = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 + squash : 1 - squash;
+      if (!anyHit) break;
+    }
 
-        this.triggerScreenShake(clamp(hit.impactSpeed / 140, 3, 8));
-        this.spawnImpact(hit.x, hit.y, '#fde047', 58, 0.25, true);
-        this.spawnParticles(hit.x, hit.y, '#fde047', '#fff9eb', 9, 240);
-        this.spawnPopup('CLANG!', hit.x, hit.y - 34, '#fde047', 0.92);
-        this.audio.play('clang');
-      }
+    // Pinch-escape safety nudge if sandwiched between multiple barriers in one step
+    if (totalBarrierHits >= 3) {
+      f.vy = Math.min(f.vy, -240);
+      sanitizeFruitState(f, this.bounds, PHYSICS);
     }
 
     return false;
