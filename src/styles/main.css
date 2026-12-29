@@ -1,12 +1,15 @@
 :root {
   --bg-top: #10201b;
-  --bg-bottom: #0b1411;
-  --surface: rgba(20, 36, 31, 0.85);
-  --surface-border: rgba(255, 255, 255, 0.12);
+  --bg-bottom: #08100d;
+  --surface: rgba(18, 34, 29, 0.9);
+  --surface-border: rgba(255, 255, 255, 0.14);
   --text-primary: #f4f7f5;
   --text-muted: #9eb0a8;
   --accent: #f97316;
   --accent-hover: #fb923c;
+  --accent-soft: rgba(249, 115, 22, 0.18);
+  --ok: #22c55e;
+  --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 20px;
 }
@@ -21,9 +24,12 @@ html,
 body {
   margin: 0;
   padding: 0;
-  height: 100%;
   width: 100%;
+  height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: var(--text-primary);
   background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
@@ -32,18 +38,32 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  height: 100%;
   width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .hud {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 20px;
-  background: rgba(11, 20, 17, 0.7);
+  gap: 16px;
+  padding: 10px 18px;
+  background: rgba(11, 20, 17, 0.78);
   border-bottom: 1px solid var(--surface-border);
+  backdrop-filter: blur(8px);
   z-index: 10;
+}
+
+.hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
 }
 
 .hud-item {
@@ -53,22 +73,88 @@ body {
 }
 
 .hud-label {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
 .hud-value {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--surface-border);
+  color: var(--text-muted);
+}
+
+.app[data-state="playing"] .state-badge {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.app[data-state="paused"] .state-badge {
+  background: var(--accent-soft);
+  border-color: rgba(249, 115, 22, 0.45);
+  color: #fdba74;
+}
+
+.app[data-state="gameover"] .state-badge {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  padding: 7px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.btn-icon[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fdba74;
+}
+
+.btn-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .stage {
   position: relative;
   flex: 1;
   width: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -77,6 +163,7 @@ body {
   width: 100%;
   height: 100%;
   touch-action: none;
+  outline: none;
 }
 
 .overlay {
@@ -85,10 +172,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background: rgba(8, 15, 13, 0.55);
+  padding: 20px;
+  background: rgba(7, 13, 11, 0.56);
   backdrop-filter: blur(4px);
-  transition: opacity 0.2s ease, visibility 0.2s ease;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+  z-index: 20;
 }
 
 .overlay.hidden {
@@ -99,18 +187,18 @@ body {
 
 .overlay-card {
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
   padding: 28px 24px;
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
 }
 
 .title {
   margin: 0 0 8px;
-  font-size: 2rem;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
   letter-spacing: -0.02em;
 }
 
@@ -121,34 +209,87 @@ body {
   color: var(--text-muted);
 }
 
-.subtitle code {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-  font-size: 0.85em;
+.hint {
+  margin: 16px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
-.btn-primary {
+.button-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-primary,
+.btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 140px;
-  padding: 12px 24px;
-  border: none;
+  min-width: 132px;
+  padding: 11px 22px;
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 600;
-  color: #111815;
-  background: var(--accent);
   cursor: pointer;
   transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary {
+  border: none;
+  color: #111815;
+  background: var(--accent);
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
 }
 
-.btn-primary:active {
+.btn-secondary {
+  border: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
   transform: scale(0.98);
+}
+
+.btn-link {
+  margin-top: 14px;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .hud {
+    padding: 8px 12px;
+  }
+
+  .hud-stats {
+    gap: 12px;
+  }
+
+  .hud-item-state {
+    display: none;
+  }
+
+  .overlay-card {
+    padding: 22px 18px;
+  }
 }
