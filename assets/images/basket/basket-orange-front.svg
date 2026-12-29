@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">
+  <defs>
+    <linearGradient id="orangeBBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fdba74" />
+      <stop offset="55%" stop-color="#f97316" />
+      <stop offset="100%" stop-color="#c2410c" />
+    </linearGradient>
+    <linearGradient id="orangeBRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffedd5" />
+      <stop offset="55%" stop-color="#fb923c" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+    <clipPath id="orangeBClip">
+      <path d="M26 56 L214 56 L194 122 C191 130, 183 133, 174 133 L66 133 C57 133, 49 130, 46 122 Z" />
+    </clipPath>
+  </defs>
+  <path d="M26 56 L214 56 L194 122 C191 130, 183 133, 174 133 L66 133 C57 133, 49 130, 46 122 Z"
+        fill="url(#orangeBBody)" stroke="#3d1f0e" stroke-width="5" stroke-linejoin="round" />
+  <g clip-path="url(#orangeBClip)">
+    <path d="M20 76 Q120 84 220 76" fill="none" stroke="#9a3412" stroke-width="5" opacity="0.45" />
+    <path d="M26 96 Q120 104 214 96" fill="none" stroke="#9a3412" stroke-width="5" opacity="0.45" />
+    <path d="M36 116 Q120 123 204 116" fill="none" stroke="#9a3412" stroke-width="5" opacity="0.45" />
+    <g stroke="#7c2d12" stroke-width="4.5" opacity="0.4">
+      <line x1="60" y1="56" x2="72" y2="134" />
+      <line x1="90" y1="56" x2="96" y2="134" />
+      <line x1="120" y1="56" x2="120" y2="134" />
+      <line x1="150" y1="56" x2="144" y2="134" />
+      <line x1="180" y1="56" x2="168" y2="134" />
+    </g>
+    <rect x="20" y="106" width="200" height="32" fill="#431407" opacity="0.2" />
+    <g fill="#ffedd5" opacity="0.28">
+      <rect x="65" y="64" width="22" height="10" rx="3" />
+      <rect x="124" y="64" width="22" height="10" rx="3" />
+      <rect x="94" y="83" width="22" height="10" rx="3" />
+      <rect x="150" y="83" width="20" height="10" rx="3" />
+    </g>
+  </g>
+  <path d="M58 56 L84 82 L106 60 L120 75 L134 60 L156 82 L182 56 Z"
+        fill="#fff9eb" stroke="#3d1f0e" stroke-width="4" stroke-linejoin="round" />
+  <rect x="18" y="46" width="204" height="20" rx="10"
+        fill="url(#orangeBRim)" stroke="#3d1f0e" stroke-width="5" />
+  <path d="M32 52 L208 52" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65" />
+</svg>

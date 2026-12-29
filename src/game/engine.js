@@ -1,4 +1,9 @@
-import { AssetManager, FRUIT_DEFS, getFruitDef, isFruitMatch } from './assets.js';
+import {
+  AssetManager,
+  FRUIT_DEFS,
+  getFruitDef,
+  validateBasketDelivery,
+} from './assets.js';
 import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
 import {
@@ -867,7 +872,8 @@ export class GameEngine {
       if (!hit) continue;
 
       if (hit.type === 'mouth') {
-        if (isFruitMatch(f.fruitKey, basket.fruitType)) {
+        const delivery = validateBasketDelivery(f.fruitKey, basket);
+        if (delivery.accepted) {
           const def = getFruitDef(f.fruitKey);
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
           const movingBonus = basket.motion ? this.level.movingBonusPoints || 0 : 0;
@@ -932,9 +938,10 @@ export class GameEngine {
           basket.shakeTimer = 0.32;
           basket.shakeDir = f.vx >= 0 ? -1 : 1;
 
-          const needed = `${(FRUIT_DEFS[f.fruitKey]?.label ?? f.fruitKey).toUpperCase()} BASKET!`;
-          this.spawnPopup(`TRY ${needed}`, basket.x, basket.y - 80, '#fca5a5', 0.9);
+          this.spawnPopup(`ONLY ${delivery.expectedLabel}!`, basket.x, basket.y - 82, '#fca5a5', 0.9);
+          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#ef4444', 56, 0.24, true);
           this.spawnParticles(f.x, hit.mouthY, '#fca5a5', '#fff9eb', 8, 190);
+          this.triggerScreenShake(5);
           this.audio.play('miss');
         }
         return false;
@@ -1105,10 +1112,10 @@ export class GameEngine {
       if (b.shakeTimer > 0) {
         b.shakeTimer = Math.max(0, b.shakeTimer - step);
       }
-        const shouldHighlight =
+      const shouldHighlight =
         !this.pendingEnd &&
         (f.phase === 'ready' || f.phase === 'aiming' || f.phase === 'flying') &&
-        isFruitMatch(f.fruitKey, b.fruitType);
+        validateBasketDelivery(f.fruitKey, b).accepted;
       const targetHl = shouldHighlight ? 1 : 0;
       b.highlight += (targetHl - b.highlight) * Math.min(1, step * 7);
     }

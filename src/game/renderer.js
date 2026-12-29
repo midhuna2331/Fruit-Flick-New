@@ -175,8 +175,9 @@ export class Renderer {
     }
 
     // Baskets back layer
+    const activePhase = state.status === GameState.PLAYING && (fruit.phase === 'ready' || fruit.phase === 'aiming' || fruit.phase === 'flying');
     for (const basket of baskets) {
-      this.renderBasketBack(ctx, basket, alpha, state.status === GameState.PLAYING, isFactory);
+      this.renderBasketBack(ctx, basket, alpha, activePhase, isFactory);
     }
 
     // Caught fruit renders between basket back & front rim, locked to basket interpolation
@@ -185,9 +186,9 @@ export class Renderer {
       this.renderFruitSprite(ctx, state, fruit, alpha, host);
     }
 
-    // Baskets front layer + matching badges + motion chevrons
+    // Baskets front layer + matching badges + target indicators + motion chevrons
     for (const basket of baskets) {
-      this.renderBasketFront(ctx, basket, alpha, worldTime, state.status === GameState.PLAYING);
+      this.renderBasketFront(ctx, basket, alpha, worldTime, activePhase);
     }
 
     // Free fruit in front of baskets
@@ -841,16 +842,18 @@ export class Renderer {
   }
 
   renderBasketBack(ctx, basket, alpha, showHighlight, isFactory) {
-    const img = this.assets?.get('basket:back');
+    const { back: img } = this.assets.getBasketSprites(basket.fruitType);
     if (!img) return;
     const b = this.getBasketTransform(basket, alpha);
+    const isTarget = showHighlight && basket.highlight > 0.15;
+    const basketAlpha = showHighlight && !isTarget ? 0.8 : 1;
 
-    if (showHighlight && basket.highlight > 0.05) {
+    if (isTarget) {
       ctx.save();
-      ctx.globalAlpha = basket.highlight * 0.42;
+      ctx.globalAlpha = basket.highlight * 0.45;
       ctx.fillStyle = basket.accent;
       ctx.beginPath();
-      ctx.ellipse(b.x, b.y - 6, b.width * 0.62, b.height * 0.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(b.x, b.y - 6, b.width * 0.64, b.height * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -869,23 +872,41 @@ export class Renderer {
       height: b.height,
       scaleX: b.scaleX,
       scaleY: b.scaleY,
+      alpha: basketAlpha,
     });
   }
 
   renderBasketFront(ctx, basket, alpha, time, showHighlight) {
-    const img = this.assets?.get('basket:front');
+    const { front: img } = this.assets.getBasketSprites(basket.fruitType);
     if (!img) return;
     const b = this.getBasketTransform(basket, alpha);
+    const isTarget = showHighlight && basket.highlight > 0.15;
+    const basketAlpha = showHighlight && !isTarget ? 0.8 : 1;
 
     drawSprite(ctx, img, b.x, b.y, {
       width: b.width,
       height: b.height,
       scaleX: b.scaleX,
       scaleY: b.scaleY,
+      alpha: basketAlpha,
       shadow: true,
       shadowBlur: 12,
       shadowOffsetY: 6,
     });
+
+    // Pulsing dashed target ring around the active matching basket's mouth
+    if (isTarget) {
+      const pulse = (Math.sin(time * 6) + 1) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = basket.highlight * (0.6 + pulse * 0.35);
+      ctx.strokeStyle = '#fff9eb';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - b.height * 0.12, b.width * 0.42, 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Fruit emblem badge
     const badgeY = b.y + 16;
@@ -939,21 +960,37 @@ export class Renderer {
       ctx.fillText(chevron, cx, cy);
     }
 
-    // Bouncing target arrow over matching basket
-    if (showHighlight && basket.highlight > 0.15) {
-      const bob = Math.sin(time * 5.2) * 7;
+    // Bouncing TARGET badge & arrow over matching basket
+    if (isTarget) {
+      const bob = Math.sin(time * 5.4) * 6;
       const ay = b.y - b.height * 0.66 + bob;
       ctx.globalAlpha = basket.highlight;
       ctx.fillStyle = basket.accent;
       ctx.strokeStyle = CARTOON_PALETTE.outline;
       ctx.lineWidth = 3.5;
+
+      // Down arrow
       ctx.beginPath();
-      ctx.moveTo(b.x - 13, ay - 13);
-      ctx.lineTo(b.x + 13, ay - 13);
+      ctx.moveTo(b.x - 13, ay - 12);
+      ctx.lineTo(b.x + 13, ay - 12);
       ctx.lineTo(b.x, ay + 6);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Crisp TARGET pill right above arrow
+      const tagW = 66;
+      const tagH = 20;
+      ctx.beginPath();
+      ctx.roundRect(b.x - tagW * 0.5, ay - 36, tagW, tagH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px "Trebuchet MS", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TARGET', b.x, ay - 25);
     }
 
     ctx.restore();

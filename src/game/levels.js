@@ -85,6 +85,7 @@ export const TUTORIAL_LEVEL = Object.freeze({
     {
       id: 'basket-apple',
       fruitType: 'apple',
+      acceptedFruits: ['apple'],
       label: 'APPLES',
       accent: '#ef4444',
       badgeBg: '#fee2e2',
@@ -97,6 +98,7 @@ export const TUTORIAL_LEVEL = Object.freeze({
     {
       id: 'basket-orange',
       fruitType: 'orange',
+      acceptedFruits: ['orange'],
       label: 'ORANGES',
       accent: '#f97316',
       badgeBg: '#ffedd5',
@@ -196,6 +198,7 @@ export const FACTORY_LEVEL = Object.freeze({
     {
       id: 'factory-apple',
       fruitType: 'apple',
+      acceptedFruits: ['apple'],
       label: 'APPLES',
       accent: '#ef4444',
       badgeBg: '#fee2e2',
@@ -217,6 +220,7 @@ export const FACTORY_LEVEL = Object.freeze({
     {
       id: 'factory-orange',
       fruitType: 'orange',
+      acceptedFruits: ['orange'],
       label: 'ORANGES',
       accent: '#f97316',
       badgeBg: '#ffedd5',
@@ -238,6 +242,7 @@ export const FACTORY_LEVEL = Object.freeze({
     {
       id: 'factory-watermelon',
       fruitType: 'watermelon',
+      acceptedFruits: ['watermelon'],
       label: 'MELONS',
       accent: '#e11d48',
       badgeBg: '#ffe4e6',
@@ -324,6 +329,7 @@ export const MARKET_LEVEL = Object.freeze({
     {
       id: 'market-apple',
       fruitType: 'apple',
+      acceptedFruits: ['apple'],
       label: 'APPLES',
       accent: '#ef4444',
       badgeBg: '#fee2e2',
@@ -338,6 +344,7 @@ export const MARKET_LEVEL = Object.freeze({
     {
       id: 'market-orange',
       fruitType: 'orange',
+      acceptedFruits: ['orange'],
       label: 'ORANGES',
       accent: '#f97316',
       badgeBg: '#ffedd5',
@@ -352,6 +359,7 @@ export const MARKET_LEVEL = Object.freeze({
     {
       id: 'market-strawberry',
       fruitType: 'strawberry',
+      acceptedFruits: ['strawberry'],
       label: 'BERRIES',
       accent: '#e11d48',
       badgeBg: '#ffe4e6',
@@ -366,6 +374,7 @@ export const MARKET_LEVEL = Object.freeze({
     {
       id: 'market-banana',
       fruitType: 'banana',
+      acceptedFruits: ['banana'],
       label: 'BANANAS',
       accent: '#eab308',
       badgeBg: '#fef9c3',

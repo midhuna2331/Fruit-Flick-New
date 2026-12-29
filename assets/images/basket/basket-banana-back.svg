@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">
+  <defs>
+    <linearGradient id="bananaInt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a16207" />
+      <stop offset="100%" stop-color="#422006" />
+    </linearGradient>
+    <linearGradient id="bananaHandle" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+  </defs>
+  <path d="M40 52 C42 8, 198 8, 200 52" fill="none" stroke="#3d1f0e" stroke-width="18" stroke-linecap="round" />
+  <path d="M40 52 C42 8, 198 8, 200 52" fill="none" stroke="url(#bananaHandle)" stroke-width="10" stroke-linecap="round" />
+  <ellipse cx="120" cy="54" rx="96" ry="20" fill="url(#bananaInt)" stroke="#3d1f0e" stroke-width="5" />
+</svg>

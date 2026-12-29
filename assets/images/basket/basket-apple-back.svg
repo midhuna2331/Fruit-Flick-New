@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">
+  <defs>
+    <linearGradient id="appleInt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#991b1b" />
+      <stop offset="100%" stop-color="#450a0a" />
+    </linearGradient>
+    <linearGradient id="appleHandle" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b6b" />
+      <stop offset="100%" stop-color="#b91c1c" />
+    </linearGradient>
+  </defs>
+  <path d="M40 52 C42 8, 198 8, 200 52" fill="none" stroke="#3d1f0e" stroke-width="18" stroke-linecap="round" />
+  <path d="M40 52 C42 8, 198 8, 200 52" fill="none" stroke="url(#appleHandle)" stroke-width="10" stroke-linecap="round" />
+  <ellipse cx="120" cy="54" rx="96" ry="20" fill="url(#appleInt)" stroke="#3d1f0e" stroke-width="5" />
+</svg>

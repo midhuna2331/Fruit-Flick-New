@@ -6,6 +6,14 @@ import strawberryUrl from '../../assets/images/fruits/strawberry.svg';
 import watermelonUrl from '../../assets/images/fruits/watermelon.svg';
 import basketBackUrl from '../../assets/images/basket/basket-back.svg';
 import basketFrontUrl from '../../assets/images/basket/basket-front.svg';
+import basketAppleBackUrl from '../../assets/images/basket/basket-apple-back.svg';
+import basketAppleFrontUrl from '../../assets/images/basket/basket-apple-front.svg';
+import basketOrangeBackUrl from '../../assets/images/basket/basket-orange-back.svg';
+import basketOrangeFrontUrl from '../../assets/images/basket/basket-orange-front.svg';
+import basketStrawberryBackUrl from '../../assets/images/basket/basket-strawberry-back.svg';
+import basketStrawberryFrontUrl from '../../assets/images/basket/basket-strawberry-front.svg';
+import basketBananaBackUrl from '../../assets/images/basket/basket-banana-back.svg';
+import basketBananaFrontUrl from '../../assets/images/basket/basket-banana-front.svg';
 import orchardBgUrl from '../../assets/images/backgrounds/orchard-bg.svg';
 import factoryBgUrl from '../../assets/images/backgrounds/factory-bg.svg';
 import marketBgUrl from '../../assets/images/backgrounds/market-bg.svg';
@@ -173,6 +181,28 @@ export function isFruitMatch(fruitType, basketFruitType) {
   return a.length > 0 && b.length > 0 && a === b;
 }
 
+/**
+ * Strictly validates whether a basket may accept a given fruit.
+ * Checks `basket.acceptedFruits` (if explicitly configured) or falls back
+ * to `[basket.fruitType]`. Each basket accepts ONLY its assigned fruit(s).
+ */
+export function validateBasketDelivery(fruitType, basket) {
+  const actual = normalizeFruitType(fruitType);
+  const assignedList =
+    Array.isArray(basket?.acceptedFruits) && basket.acceptedFruits.length > 0
+      ? basket.acceptedFruits.map(normalizeFruitType).filter(Boolean)
+      : [normalizeFruitType(basket?.fruitType)].filter(Boolean);
+
+  const accepted = actual.length > 0 && assignedList.includes(actual);
+  return {
+    accepted,
+    actualType: actual,
+    expectedTypes: assignedList,
+    expectedLabel: basket?.label ?? (assignedList[0] ? getFruitDef(assignedList[0]).shortLabel : 'MATCHING FRUIT'),
+    reason: accepted ? 'match' : 'mismatch',
+  };
+}
+
 export const SPRITE_MANIFEST = Object.freeze({
   'fruit:apple': appleUrl,
   'fruit:orange': orangeUrl,
@@ -182,6 +212,14 @@ export const SPRITE_MANIFEST = Object.freeze({
   'fruit:grape': grapeUrl,
   'basket:back': basketBackUrl,
   'basket:front': basketFrontUrl,
+  'basket:apple:back': basketAppleBackUrl,
+  'basket:apple:front': basketAppleFrontUrl,
+  'basket:orange:back': basketOrangeBackUrl,
+  'basket:orange:front': basketOrangeFrontUrl,
+  'basket:strawberry:back': basketStrawberryBackUrl,
+  'basket:strawberry:front': basketStrawberryFrontUrl,
+  'basket:banana:back': basketBananaBackUrl,
+  'basket:banana:front': basketBananaFrontUrl,
   'bg:orchard': orchardBgUrl,
   'bg:factory': factoryBgUrl,
   'bg:market': marketBgUrl,
@@ -254,6 +292,13 @@ export class AssetManager {
       def,
       image: this.get(def.spriteKey),
     };
+  }
+
+  getBasketSprites(fruitType) {
+    const key = normalizeFruitType(fruitType);
+    const back = this.get(`basket:${key}:back`) ?? this.get('basket:back');
+    const front = this.get(`basket:${key}:front`) ?? this.get('basket:front');
+    return { back, front };
   }
 }
 
