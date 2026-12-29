@@ -9,6 +9,25 @@ export const SCORING = Object.freeze({
 });
 
 /**
+ * Consecutive-hit combo multiplier ladder:
+ * 1 hit -> 1.0x | 2 -> 1.5x | 3 -> 2.0x | 4 -> 2.5x | 5+ -> 3.0x
+ */
+export function getComboMultiplier(streak) {
+  const s = Math.max(0, Math.floor(Number(streak) || 0));
+  if (s <= 1) return 1;
+  return Math.min(3, 1 + (s - 1) * 0.5);
+}
+
+/**
+ * Extra flat combo bonus awarded on consecutive hits (streak >= 2).
+ */
+export function getComboBonus(streak) {
+  const s = Math.max(0, Math.floor(Number(streak) || 0));
+  if (s <= 1) return 0;
+  return Math.min(100, (s - 1) * 25);
+}
+
+/**
  * Adjustable difficulty & speed presets controlling basket speed,
  * obstacle movement patterns, and score multipliers.
  */
@@ -283,7 +302,7 @@ export const MARKET_LEVEL = Object.freeze({
   shortName: 'Fruit Market',
   bgKey: 'bg:market',
   theme: 'market',
-  description: 'Match apples, oranges, strawberries & bananas across 4 market stalls!',
+  description: 'Chain combos & match 5 fruits in 8 shots & 50 seconds!',
   fruitTypes: ['apple', 'orange', 'strawberry', 'banana'],
   spawnMode: 'balanced',
   spawnWeights: {
@@ -292,9 +311,9 @@ export const MARKET_LEVEL = Object.freeze({
     strawberry: 1.0,
     banana: 1.0,
   },
-  maxShots: 12,
-  timeLimit: 70,
-  targetMatches: 7,
+  maxShots: 8,
+  timeLimit: 50,
+  targetMatches: 5,
   targetScore: 750,
   targetAccuracy: 70,
   pointsPerMatch: SCORING.CORRECT_DELIVERY,

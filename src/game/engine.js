@@ -12,6 +12,8 @@ import {
   TUTORIAL_LEVEL,
   buildShotQueue,
   evaluateLevelObjectives,
+  getComboBonus,
+  getComboMultiplier,
   getDifficultyPreset,
   getLevelById,
   getShotFruit,
@@ -130,6 +132,7 @@ export class GameEngine {
     this.particles = [];
     this.popups = [];
     this.impacts = [];
+    this.comboBanner = null;
     this.scoredShotIds = new Set();
     this.penalizedShotIds = new Set();
     this.screenShake = 0;
@@ -347,6 +350,23 @@ export class GameEngine {
 
   triggerScreenShake(intensity) {
     this.screenShake = Math.min(18, Math.max(this.screenShake, intensity));
+  }
+
+  triggerComboBanner(streak, multiplier, bonusPts) {
+    const label =
+      streak >= 5
+        ? `FEVER ${multiplier}×!`
+        : streak >= 3
+          ? `SUPER ${multiplier}×!`
+          : `COMBO ${multiplier}×!`;
+    this.comboBanner = {
+      label,
+      sub: bonusPts > 0 ? `+${bonusPts} BONUS` : '',
+      streak,
+      color: streak >= 4 ? '#f472b6' : streak >= 3 ? '#fb923c' : '#facc15',
+      age: 0,
+      life: 1.05,
+    };
   }
 
   createFruitBody(fruitKey) {
@@ -570,6 +590,7 @@ export class GameEngine {
     this.particles.length = 0;
     this.popups.length = 0;
     this.impacts.length = 0;
+    this.comboBanner = null;
     this.scoredShotIds.clear();
     this.penalizedShotIds.clear();
     this.screenShake = 0;
@@ -890,15 +911,18 @@ export class GameEngine {
           }
 
           const def = getFruitDef(f.fruitKey);
+          const nextStreak = this.state.streak + 1;
+          const comboMult = getComboMultiplier(nextStreak);
+          const comboBonus = getComboBonus(nextStreak);
           const baseDelivery = this.level.pointsPerMatch ?? SCORING.CORRECT_DELIVERY;
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints ?? 0 : 0;
           const movingBonus = basket.motion ? this.level.movingBonusPoints ?? 0 : 0;
-          const streakBonus =
-            this.state.streak >= 1 ? (this.level.streakBonusPoints ?? 0) * this.state.streak : 0;
-          const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
-          const pts = Math.round((baseDelivery + bankBonus + movingBonus + streakBonus) * scoreMult);
+          const diffMult = this.difficulty?.scoreMultiplier ?? 1;
+          const pts = Math.round(
+            (baseDelivery * comboMult + comboBonus + bankBonus + movingBonus) * diffMult
+          );
 
-          const recorded = this.stateManager.recordMatch(this.shotIndex, pts);
+          const recorded = this.stateManager.recordMatch(this.shotIndex, pts, comboBonus);
           if (!recorded) return true;
 
           f.scored = true;
@@ -917,15 +941,15 @@ export class GameEngine {
           basket.scaleY = 0.82;
           basket.celebrateTimer = 0.56;
 
-          this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, '#fde047', 20, 380);
-          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#4ade80', 84, 0.36, true);
-          this.triggerScreenShake(5.5);
+          this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, '#fde047', 20 + nextStreak * 3, 400);
+          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, nextStreak >= 2 ? '#facc15' : '#4ade80', 86 + nextStreak * 6, 0.38, true);
+          this.triggerScreenShake(nextStreak >= 2 ? 7.5 : 5.5);
 
           const tag =
             bankBonus > 0
               ? 'BANK!'
-              : this.state.streak >= 2
-                ? `STREAK ×${this.state.streak}!`
+              : nextStreak >= 2
+                ? `${comboMult}× COMBO!`
                 : movingBonus > 0
                   ? 'NICE!'
                   : 'MATCH!';
@@ -933,10 +957,16 @@ export class GameEngine {
             `+${pts} ${tag}`,
             basket.x,
             basket.y - 82,
-            bankBonus > 0 ? '#fde047' : '#86efac',
-            bankBonus > 0 ? 1.22 : 1.1
+            nextStreak >= 2 ? '#fde047' : '#86efac',
+            nextStreak >= 2 ? 1.24 : 1.1
           );
-          this.audio.play('catch');
+
+          if (nextStreak >= 2) {
+            this.triggerComboBanner(nextStreak, comboMult, comboBonus);
+            this.audio.play('combo', { streak: nextStreak });
+          } else {
+            this.audio.play('catch');
+          }
           this.notifyHud();
 
           if (this.state.matches >= this.state.targetMatches) {
@@ -1289,6 +1319,13 @@ export class GameEngine {
       }
     }
 
+    if (this.comboBanner) {
+      this.comboBanner.age += step;
+      if (this.comboBanner.age >= this.comboBanner.life) {
+        this.comboBanner = null;
+      }
+    }
+
     this.callbacks.onFixedUpdate?.(step, this.state, this.input);
   }
 
@@ -1311,6 +1348,7 @@ export class GameEngine {
       particles: this.particles,
       popups: this.popups,
       impacts: this.impacts,
+      comboBanner: this.comboBanner,
       screenShake: this.screenShake,
       worldTime: this.worldTime,
       speedMultiplier: this.basketSpeedMultiplier,

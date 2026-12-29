@@ -111,6 +111,9 @@ export class AudioManager {
       case 'catch':
         this.playPop();
         break;
+      case 'combo':
+        this.playCombo(options.streak ?? 2);
+        break;
       case 'bounce':
         this.playBounce();
         break;
@@ -169,6 +172,14 @@ export class AudioManager {
   playPop() {
     this.tone({ type: 'sine', startFreq: 360, endFreq: 860, duration: 0.12, gain: 0.26 });
     this.tone({ type: 'triangle', startFreq: 660, endFreq: 1046, duration: 0.16, gain: 0.14, delay: 0.04 });
+  }
+
+  playCombo(streak = 2) {
+    const semitones = Math.min(8, Math.max(0, (streak - 2) * 2));
+    const scale = Math.pow(2, semitones / 12);
+    this.tone({ type: 'triangle', startFreq: 523 * scale, duration: 0.11, gain: 0.2, delay: 0 });
+    this.tone({ type: 'triangle', startFreq: 659 * scale, duration: 0.13, gain: 0.22, delay: 0.07 });
+    this.tone({ type: 'sine', startFreq: 784 * scale, endFreq: 1046 * scale, duration: 0.2, gain: 0.24, delay: 0.14 });
   }
 
   playBounce() {

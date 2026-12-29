@@ -84,6 +84,26 @@ body {
   background: #dcfce7;
 }
 
+.hud-pill-combo {
+  background: linear-gradient(180deg, #fef08a, #fb923c);
+  border-color: var(--outline);
+  animation: comboPulse 0.5s ease-in-out infinite alternate;
+}
+
+.hud-pill-combo .hud-label,
+.hud-pill-combo .hud-value {
+  color: var(--outline);
+}
+
+@keyframes comboPulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
 .hud-pill-shots {
   align-items: center;
 }

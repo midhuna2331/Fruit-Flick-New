@@ -26,7 +26,8 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Unique **center-stage bi-directional launch stand** (`PLAZA`) firing both **left and right**
    - 4 organized matching stall baskets under color-coded striped awnings: **APPLES** (`CLASSIC`), **ORANGES** (`BOUNCY`), **BERRIES / STRAWBERRIES** (`LIGHT`), and **BANANAS** (`SPIN`)
    - Patrolling overhead **SIGN** barrier (`x: 485..795`)
-   - Match **7** fruits in **12 shots** & **70 seconds** (`targetScore: 750`, `targetAccuracy: 70%`)
+   - Match **5** fruits in **8 shots** & **50 seconds** (`targetScore: 750`, `targetAccuracy: 70%`)
+   - **Consecutive-Hit Combo Multipliers**: `1×` → `1.5×` (`+25`) → `2×` (`+50`) → `2.5×` (`+75`) → `3×` MAX (`+100`) with animated combo banners, HUD pill, and pitch-escalating chimes
 
 ## Fruit Types & Physics Identities
 

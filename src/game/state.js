@@ -1,4 +1,4 @@
-import { TUTORIAL_LEVEL, getDifficultyPreset } from './levels.js';
+import { TUTORIAL_LEVEL, getComboMultiplier, getDifficultyPreset } from './levels.js';
 
 export const STORAGE_KEY_BEST_SCORE = 'fruit-flick:best-score';
 
@@ -54,6 +54,9 @@ export function createInitialState(level = TUTORIAL_LEVEL, difficultyId = 'norma
     hazardHits: 0,
     streak: 0,
     bestStreak: 0,
+    comboMultiplier: 1,
+    maxComboMultiplier: 1,
+    comboBonusTotal: 0,
     accuracyPct: 0,
     lastScoreDelta: 0,
     lastScoreEventId: 0,
@@ -133,6 +136,9 @@ export class StateManager {
     this.data.hazardHits = 0;
     this.data.streak = 0;
     this.data.bestStreak = 0;
+    this.data.comboMultiplier = 1;
+    this.data.maxComboMultiplier = 1;
+    this.data.comboBonusTotal = 0;
     this.data.accuracyPct = 0;
     this.data.lastScoreDelta = 0;
     this.data.lastScoreEventId = 0;
@@ -175,15 +181,18 @@ export class StateManager {
       if (prev === 'wrong') return false;
       this.data.misses += 1;
       this.data.streak = 0;
+      this.data.comboMultiplier = 1;
     } else if (result === 'wrong') {
       this.data.wrongDeliveries += 1;
       this.data.streak = 0;
+      this.data.comboMultiplier = 1;
     } else if (result === 'hazard') {
       if (prev === 'wrong') {
         this.data.wrongDeliveries = Math.max(0, this.data.wrongDeliveries - 1);
       }
       this.data.hazardHits += 1;
       this.data.streak = 0;
+      this.data.comboMultiplier = 1;
     }
     this.recomputeAccuracy();
     return true;
@@ -203,7 +212,7 @@ export class StateManager {
     return next;
   }
 
-  recordMatch(shotIndex, points) {
+  recordMatch(shotIndex, points, comboBonus = 0) {
     if (shotIndex >= 0 && shotIndex < this.data.shotHistory.length) {
       const prev = this.data.shotHistory[shotIndex];
       // Prevent duplicate scoring if the same shot was already recorded as matched
@@ -220,6 +229,13 @@ export class StateManager {
     this.data.streak += 1;
     if (this.data.streak > this.data.bestStreak) {
       this.data.bestStreak = this.data.streak;
+    }
+    this.data.comboMultiplier = getComboMultiplier(this.data.streak);
+    if (this.data.comboMultiplier > this.data.maxComboMultiplier) {
+      this.data.maxComboMultiplier = this.data.comboMultiplier;
+    }
+    if (comboBonus > 0) {
+      this.data.comboBonusTotal += Math.floor(comboBonus);
     }
     this.addScore(points);
     this.recomputeAccuracy();

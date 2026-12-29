@@ -72,6 +72,7 @@ export class Renderer {
       particles,
       popups,
       impacts,
+      comboBanner,
       screenShake,
       worldTime,
       speedMultiplier,
@@ -216,10 +217,13 @@ export class Renderer {
       onCustomRender(ctx, { viewport, state, input, alpha, assets: this.assets });
     }
 
-    // Impact shockwave rings, particles & floating score/feedback popups
+    // Impact shockwave rings, particles, popups & combo banner
     this.renderImpacts(ctx, impacts);
     this.renderParticles(ctx, particles);
     this.renderPopups(ctx, popups);
+    if (comboBanner) {
+      this.renderComboBanner(ctx, viewport, comboBanner);
+    }
 
     // Visual challenge indicators bar (in Factory & future challenge arenas)
     if (state.status === GameState.PLAYING && Array.isArray(level.challenges) && level.challenges.length > 0) {
@@ -1311,6 +1315,38 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  renderComboBanner(ctx, viewport, banner) {
+    const p = clamp(banner.age / banner.life, 0, 1);
+    const pop = p < 0.16 ? 0.55 + (p / 0.16) * 0.62 : p < 0.28 ? 1.17 - ((p - 0.16) / 0.12) * 0.17 : 1;
+    const alpha = p > 0.72 ? (1 - p) / 0.28 : 1;
+    const x = viewport.virtualWidth * 0.5;
+    const y = 186 - p * 26;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.translate(x, y);
+    ctx.scale(pop, pop);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 44px "Trebuchet MS", system-ui, sans-serif';
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 10;
+    ctx.strokeText(banner.label, 0, 0);
+    ctx.fillStyle = banner.color;
+    ctx.fillText(banner.label, 0, 0);
+
+    if (banner.sub) {
+      ctx.font = '900 20px "Trebuchet MS", system-ui, sans-serif';
+      ctx.lineWidth = 6;
+      ctx.strokeText(banner.sub, 0, 34);
+      ctx.fillStyle = '#fff9eb';
+      ctx.fillText(banner.sub, 0, 34);
+    }
+
     ctx.restore();
   }
 

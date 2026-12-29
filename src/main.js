@@ -6,6 +6,8 @@ const appEl = document.getElementById('app');
 const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score');
 const scorePillEl = scoreEl.closest('.hud-pill');
+const comboPillEl = document.getElementById('combo-pill');
+const comboMultEl = document.getElementById('combo-mult');
 let lastScoreEventId = 0;
 const matchesEl = document.getElementById('matches');
 const shotsEl = document.getElementById('shots');
@@ -164,6 +166,14 @@ function syncHud(data) {
   const isUrgent = data.status === GameState.PLAYING && data.timeLeft <= 10;
   timerPillEl.classList.toggle('urgent', isUrgent);
 
+  if (comboPillEl && comboMultEl) {
+    const hot = data.status === GameState.PLAYING && (data.streak || 0) >= 2;
+    comboPillEl.classList.toggle('hidden', !hot);
+    if (hot) {
+      comboMultEl.textContent = `${data.comboMultiplier}×`;
+    }
+  }
+
   if (scorePillEl && data.lastScoreEventId > lastScoreEventId) {
     lastScoreEventId = data.lastScoreEventId;
     scorePillEl.classList.remove('score-gain', 'score-loss');
@@ -214,11 +224,22 @@ function syncResultOverlay(data) {
   }
 
   if (isWin) {
-    resultTitleEl.textContent = data.starsEarned === 3 ? 'Perfect!' : 'Level Clear!';
+    const isFinalLevel = !nextLevel;
+    resultTitleEl.textContent =
+      isFinalLevel
+        ? data.starsEarned === 3
+          ? 'Champion!'
+          : 'All Clear!'
+        : data.starsEarned === 3
+          ? 'Perfect!'
+          : 'Level Clear!';
     resultSubtitleEl.textContent =
-      `Matched ${data.matches} fruits with ${data.shotsLeft} shots & ${formatClock(data.timeLeft)} left!`;
-    if (data.bonusScore > 0) {
-      bonusNoteEl.textContent = `Includes +${data.bonusScore} time & shots bonus!`;
+      `Matched ${data.matches} fruits · Max combo ${data.maxComboMultiplier || 1}× · ${formatClock(data.timeLeft)} left!`;
+    const parts = [];
+    if (data.comboBonusTotal > 0) parts.push(`+${data.comboBonusTotal} combo`);
+    if (data.bonusScore > 0) parts.push(`+${data.bonusScore} time & shots`);
+    if (parts.length > 0) {
+      bonusNoteEl.textContent = `Includes ${parts.join(' & ')} bonus!`;
       bonusNoteEl.classList.remove('hidden');
     } else {
       bonusNoteEl.classList.add('hidden');
