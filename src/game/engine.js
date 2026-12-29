@@ -404,6 +404,7 @@ export class GameEngine {
       shotId: `${this.shotIndex}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
       scored: false,
       penaltyApplied: false,
+      hitBonusIds: new Set(),
       fruitKey: def.key,
       label: def.label,
       trait: def.trait,
@@ -1113,6 +1114,25 @@ export class GameEngine {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  handleBonusTargetChecks(f) {
+    if (f.phase !== 'flying' || !Array.isArray(this.level.bonusTargets)) return;
+
+    for (const ring of this.level.bonusTargets) {
+      if (f.hitBonusIds?.has(ring.id)) continue;
+      const dist = Math.hypot(f.x - ring.x, f.y - ring.y);
+      if (dist <= ring.radius + f.radius * 0.45) {
+        f.hitBonusIds?.add(ring.id);
+        const pts = Math.round((ring.points ?? 75) * (this.difficulty?.scoreMultiplier ?? 1));
+        this.stateManager.addScore(pts);
+        this.spawnImpact(ring.x, ring.y, '#fde047', 68, 0.34, true);
+        this.spawnParticles(ring.x, ring.y, '#facc15', '#fff9eb', 14, 280);
+        this.spawnPopup(`+${pts} RING!`, ring.x, ring.y - 44, '#fde047', 1.15);
+        this.audio.play('combo', { streak: 3 });
+        this.notifyHud();
+      }
+    }
+  }
+
   handleObstacleCollisions(f) {
     if (f.phase !== 'flying' || this.obstacles.length === 0) return false;
 
@@ -1298,6 +1318,7 @@ export class GameEngine {
       const destroyed = this.handleObstacleCollisions(f);
 
       if (!destroyed) {
+        this.handleBonusTargetChecks(f);
         const caught = this.handleBasketCollisions(f);
         // Prevent any invalid coordinates, NaNs, or runaway velocities after all collisions
         sanitizeFruitState(f, this.bounds, PHYSICS);

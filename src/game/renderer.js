@@ -83,8 +83,9 @@ export class Renderer {
     } = snapshot;
 
     const isDanger = level.theme === 'danger';
+    const isRoyal = level.theme === 'royal';
     const isFactory = level.theme === 'factory' || isDanger;
-    const isMarket = level.theme === 'market';
+    const isMarket = level.theme === 'market' || isRoyal;
     this.configureContext();
 
     // 1. Level-specific full-bleed cartoon background
@@ -118,12 +119,19 @@ export class Renderer {
     }
     this.renderPlayfieldGuides(ctx, bounds, debug.enabled);
 
-    // Animated factory gears on the back wall (+ embers, steam & sirens in Danger Factory)
+    // Animated factory gears / royal twinkling sky lanterns
     if (isDanger) {
       this.renderDangerBackgroundFx(ctx, viewport, worldTime);
       this.renderFactoryGears(ctx, worldTime * 1.45);
+    } else if (isRoyal) {
+      this.renderRoyalBackgroundFx(ctx, viewport, worldTime);
     } else if (isFactory) {
       this.renderFactoryGears(ctx, worldTime);
+    }
+
+    // Floating golden bonus-target rings
+    if (Array.isArray(level.bonusTargets) && state.status !== GameState.MENU) {
+      this.renderBonusTargets(ctx, level.bonusTargets, fruit, worldTime);
     }
 
     // Market stall shelves & striped awnings behind organized stall baskets
@@ -302,6 +310,82 @@ export class Renderer {
     ctx.fillStyle = '#1e4e5f';
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  renderRoyalBackgroundFx(ctx, viewport, time) {
+    const w = viewport.virtualWidth;
+    ctx.save();
+
+    // Twinkling golden stars across the upper twilight sky
+    for (let i = 0; i < 24; i += 1) {
+      const sx = ((i * 197 + 43) % (w - 80)) + 40;
+      const sy = ((i * 89 + 24) % 240) + 28;
+      const twinkle = 0.25 + (Math.sin(time * 2.8 + i * 1.7) + 1) * 0.38;
+      const r = i % 3 === 0 ? 3.2 : 2;
+      ctx.fillStyle = `rgba(254, 240, 138, ${twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft floating golden sky lanterns
+    for (let i = 0; i < 7; i += 1) {
+      const life = ((time * (0.045 + (i % 3) * 0.015) + i * 0.14) % 1 + 1) % 1;
+      const lx = 140 + i * 168 + Math.sin(time * 0.9 + i * 2) * 18;
+      const ly = 580 - life * 500;
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(lx - 7, ly - 9, 14, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderBonusTargets(ctx, bonusTargets, fruit, time) {
+    ctx.save();
+    for (const ring of bonusTargets) {
+      const used = fruit.hitBonusIds?.has?.(ring.id);
+      const pulse = (Math.sin(time * 5.2) + 1) * 0.5;
+      ctx.globalAlpha = used ? 0.35 : 0.95;
+
+      // Outer golden halo
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.35 + pulse * 0.35})`;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius + 3 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Main ring rim
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.font = '900 11px "Trebuchet MS", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 4;
+      const text = used ? 'HIT' : `+${ring.points}`;
+      ctx.strokeText(text, ring.x, ring.y);
+      ctx.fillText(text, ring.x, ring.y);
+    }
     ctx.restore();
   }
 

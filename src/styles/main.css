@@ -428,19 +428,19 @@ body {
   border-bottom-color: #ef4444;
 }
 
-.app[data-theme="factory"] .level-tag {
-  background: #fef08a;
-  color: #3d1f0e;
-}
-
-.app[data-theme="market"] .level-tag {
-  background: #fce7f3;
-  color: #9d174d;
+.app[data-theme="royal"] .hud {
+  background: linear-gradient(180deg, #312e81, #1e1b4b);
+  border-bottom-color: #facc15;
 }
 
 .app[data-theme="danger"] .level-tag {
   background: #fee2e2;
   color: #991b1b;
+}
+
+.app[data-theme="royal"] .level-tag {
+  background: #fef08a;
+  color: #4c1d95;
 }
 
 .menu-top-row {

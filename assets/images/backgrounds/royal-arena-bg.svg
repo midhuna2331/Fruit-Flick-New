@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="royalSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="38%" stop-color="#4c1d95" />
+      <stop offset="72%" stop-color="#be185d" />
+      <stop offset="100%" stop-color="#fbbf24" />
+    </linearGradient>
+    <radialGradient id="sunsetHalo" cx="50%" cy="62%" r="48%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#f97316" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="marbleFloor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="100%" stop-color="#d6c29f" />
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b45309" />
+      <stop offset="50%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+  </defs>
+
+  <!-- Royal twilight sunset sky -->
+  <rect width="1280" height="720" fill="url(#royalSky)" />
+  <rect width="1280" height="720" fill="url(#sunsetHalo)" />
+
+  <!-- Subtle distant golden sun disk -->
+  <circle cx="640" cy="446" r="108" fill="#fef08a" opacity="0.28" />
+  <circle cx="640" cy="446" r="76" fill="#fef9c3" opacity="0.32" />
+
+  <!-- Royal colosseum arches silhouette in midground -->
+  <g fill="#311056" opacity="0.58" stroke="#1e1b4b" stroke-width="3">
+    <path d="M0 636 V360 Q140 310 280 360 V636 Z" />
+    <path d="M1000 636 V360 Q1140 310 1280 360 V636 Z" />
+    <rect x="440" y="388" width="400" height="248" rx="18" />
+    <!-- Grand center arch cutout -->
+    <path d="M520 636 V490 A120 120 0 0 1 760 490 V636 Z" fill="#fde68a" opacity="0.28" />
+  </g>
+
+  <!-- Flanking royal columns with gold caps -->
+  <g stroke="#3d1f0e" stroke-width="4">
+    <rect x="74" y="210" width="38" height="426" fill="#fef3c7" opacity="0.82" />
+    <rect x="64" y="196" width="58" height="22" rx="6" fill="url(#goldTrim)" />
+    <rect x="1168" y="210" width="38" height="426" fill="#fef3c7" opacity="0.82" />
+    <rect x="1158" y="196" width="58" height="22" rx="6" fill="url(#goldTrim)" />
+  </g>
+
+  <!-- Royal velvet purple & gold draped banners -->
+  <g stroke="#3d1f0e" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M0 24 Q240 94 480 24 L480 0 L0 0 Z" fill="#6d28d9" />
+    <path d="M800 24 Q1040 94 1280 24 L1280 0 L800 0 Z" fill="#6d28d9" />
+    <path d="M0 24 Q240 94 480 24" fill="none" stroke="#facc15" stroke-width="6" />
+    <path d="M800 24 Q1040 94 1280 24" fill="none" stroke="#facc15" stroke-width="6" />
+  </g>
+
+  <!-- Polished ivory-marble terrace floor with golden inlay trim -->
+  <rect x="0" y="636" width="1280" height="84" fill="url(#marbleFloor)" stroke="#3d1f0e" stroke-width="5" />
+  <rect x="0" y="636" width="1280" height="16" fill="url(#goldTrim)" stroke="#3d1f0e" stroke-width="3.5" />
+
+  <!-- Subtle marble tile inlays -->
+  <g stroke="#bfa376" stroke-width="2.5" opacity="0.65">
+    <line x1="160" y1="652" x2="140" y2="720" />
+    <line x1="320" y1="652" x2="310" y2="720" />
+    <line x1="480" y1="652" x2="475" y2="720" />
+    <line x1="640" y1="652" x2="640" y2="720" />
+    <line x1="800" y1="652" x2="805" y2="720" />
+    <line x1="960" y1="652" x2="970" y2="720" />
+    <line x1="1120" y1="652" x2="1140" y2="720" />
+  </g>
+</svg>

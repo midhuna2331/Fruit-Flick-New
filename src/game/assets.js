@@ -18,6 +18,7 @@ import orchardBgUrl from '../../assets/images/backgrounds/orchard-bg.svg';
 import factoryBgUrl from '../../assets/images/backgrounds/factory-bg.svg';
 import marketBgUrl from '../../assets/images/backgrounds/market-bg.svg';
 import dangerBgUrl from '../../assets/images/backgrounds/danger-factory-bg.svg';
+import royalBgUrl from '../../assets/images/backgrounds/royal-arena-bg.svg';
 import bumperGateUrl from '../../assets/images/obstacles/bumper-gate.svg';
 import sawHazardUrl from '../../assets/images/obstacles/saw-hazard.svg';
 
@@ -225,6 +226,7 @@ export const SPRITE_MANIFEST = Object.freeze({
   'bg:factory': factoryBgUrl,
   'bg:market': marketBgUrl,
   'bg:danger': dangerBgUrl,
+  'bg:royal': royalBgUrl,
   'obs:barrier': bumperGateUrl,
   'obs:hazard': sawHazardUrl,
 });
