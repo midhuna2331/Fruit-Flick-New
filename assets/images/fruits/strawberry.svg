@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="berryBody" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#ff6b81" />
+      <stop offset="55%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#be123c" />
+    </radialGradient>
+    <linearGradient id="berryLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86efac" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+  </defs>
+  <!-- Body -->
+  <path d="M64 34
+           C41 33, 22 44, 24 66
+           C26 88, 48 112, 64 114
+           C80 112, 102 88, 104 66
+           C106 44, 87 33, 64 34 Z"
+        fill="url(#berryBody)" stroke="#3d1f0e" stroke-width="5" stroke-linejoin="round" />
+  <!-- Bottom shade -->
+  <path d="M36 86 C46 102, 58 111, 64 112 C74 110, 92 94, 98 76 C88 94, 72 106, 56 106 C46 106, 40 96, 36 86 Z"
+        fill="#881337" opacity="0.28" />
+  <!-- Stem -->
+  <path d="M62 29 C60 18, 66 13, 72 14" fill="none" stroke="#3d1f0e" stroke-width="7" stroke-linecap="round" />
+  <path d="M62 29 C60 18, 66 13, 72 14" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" />
+  <!-- Crown leaves -->
+  <path d="M64 36 C54 22, 34 22, 27 32 C38 38, 45 45, 48 49 C54 43, 59 41, 64 51 C69 41, 74 43, 80 49 C83 45, 90 38, 101 32 C94 22, 74 22, 64 36 Z"
+        fill="url(#berryLeaf)" stroke="#3d1f0e" stroke-width="4.5" stroke-linejoin="round" />
+  <!-- Golden seeds -->
+  <g fill="#fde047" stroke="#78350f" stroke-width="1">
+    <ellipse cx="42" cy="64" rx="2.8" ry="4.5" transform="rotate(-12 42 64)" />
+    <ellipse cx="58" cy="60" rx="2.8" ry="4.5" />
+    <ellipse cx="75" cy="62" rx="2.8" ry="4.5" transform="rotate(10 75 62)" />
+    <ellipse cx="89" cy="68" rx="2.6" ry="4.2" transform="rotate(18 89 68)" />
+    <ellipse cx="49" cy="79" rx="2.8" ry="4.5" transform="rotate(-10 49 79)" />
+    <ellipse cx="66" cy="77" rx="2.8" ry="4.5" />
+    <ellipse cx="81" cy="81" rx="2.6" ry="4.2" transform="rotate(14 81 81)" />
+    <ellipse cx="57" cy="95" rx="2.5" ry="4" transform="rotate(-8 57 95)" />
+    <ellipse cx="72" cy="96" rx="2.5" ry="4" transform="rotate(8 72 96)" />
+  </g>
+  <!-- Highlight -->
+  <ellipse cx="38" cy="54" rx="6" ry="11" transform="rotate(24 38 54)" fill="#ffffff" opacity="0.4" />
+</svg>

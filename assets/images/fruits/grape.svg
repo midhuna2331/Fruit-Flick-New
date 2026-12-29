@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="grapeOrb" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="55%" stop-color="#9333ea" />
+      <stop offset="100%" stop-color="#581c87" />
+    </radialGradient>
+    <linearGradient id="grapeLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86efac" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+  </defs>
+  <!-- Vine stem -->
+  <path d="M64 36 C64 21, 56 14, 46 16" fill="none" stroke="#3d1f0e" stroke-width="6.5" stroke-linecap="round" />
+  <path d="M64 36 C64 21, 56 14, 46 16" fill="none" stroke="#7c4a21" stroke-width="2.6" stroke-linecap="round" />
+  <!-- Leaf -->
+  <path d="M66 28 C78 14, 98 16, 104 28 C94 40, 77 39, 66 28 Z"
+        fill="url(#grapeLeaf)" stroke="#3d1f0e" stroke-width="4.2" stroke-linejoin="round" />
+  <!-- Grapes cluster (back to front) -->
+  <g stroke="#3d1f0e" stroke-width="4.5">
+    <circle cx="42" cy="52" r="15" fill="url(#grapeOrb)" />
+    <circle cx="64" cy="49" r="15" fill="url(#grapeOrb)" />
+    <circle cx="86" cy="52" r="15" fill="url(#grapeOrb)" />
+    <circle cx="51" cy="72" r="15" fill="url(#grapeOrb)" />
+    <circle cx="77" cy="72" r="15" fill="url(#grapeOrb)" />
+    <circle cx="64" cy="94" r="15" fill="url(#grapeOrb)" />
+  </g>
+  <!-- Glossy highlights on each grape -->
+  <g fill="#ffffff" opacity="0.48">
+    <circle cx="37" cy="46" r="4.2" />
+    <circle cx="59" cy="43" r="4.2" />
+    <circle cx="81" cy="46" r="4.2" />
+    <circle cx="46" cy="66" r="4.2" />
+    <circle cx="72" cy="66" r="4.2" />
+    <circle cx="59" cy="88" r="4.2" />
+  </g>
+</svg>

@@ -8,6 +8,7 @@ const bestScoreEl = document.getElementById('best-score');
 const stateBadgeEl = document.getElementById('state-badge');
 const pauseBtn = document.getElementById('pause-btn');
 const debugBtn = document.getElementById('debug-btn');
+const muteBtn = document.getElementById('mute-btn');
 
 const overlays = {
   [GameState.MENU]: document.getElementById('overlay-menu'),
@@ -56,6 +57,10 @@ const engine = new GameEngine({
   onDebugChange(enabled) {
     debugBtn.setAttribute('aria-pressed', String(enabled));
   },
+  onMuteChange(muted) {
+    muteBtn.setAttribute('aria-pressed', String(muted));
+    muteBtn.textContent = muted ? 'Muted' : 'SFX';
+  },
 });
 
 startBtn.addEventListener('click', () => engine.start());
@@ -66,6 +71,7 @@ playAgainBtn.addEventListener('click', () => engine.restart());
 gameOverMenuBtn.addEventListener('click', () => engine.returnToMenu());
 pauseBtn.addEventListener('click', () => engine.togglePause());
 debugBtn.addEventListener('click', () => engine.toggleDebug());
+muteBtn.addEventListener('click', () => engine.toggleMute());
 
 engine.init();
 

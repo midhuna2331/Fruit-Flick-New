@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">
+  <defs>
+    <linearGradient id="basketBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f2bd6b" />
+      <stop offset="55%" stop-color="#d48c38" />
+      <stop offset="100%" stop-color="#9e5e1f" />
+    </linearGradient>
+    <linearGradient id="basketRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde09b" />
+      <stop offset="55%" stop-color="#e09a43" />
+      <stop offset="100%" stop-color="#a86420" />
+    </linearGradient>
+    <clipPath id="basketClip">
+      <path d="M26 56 L214 56 L194 122 C191 130, 183 133, 174 133 L66 133 C57 133, 49 130, 46 122 Z" />
+    </clipPath>
+  </defs>
+  <!-- Main woven trapezoid body -->
+  <path d="M26 56 L214 56 L194 122 C191 130, 183 133, 174 133 L66 133 C57 133, 49 130, 46 122 Z"
+        fill="url(#basketBody)" stroke="#3d1f0e" stroke-width="5" stroke-linejoin="round" />
+  <!-- Woven lattice details -->
+  <g clip-path="url(#basketClip)">
+    <!-- Horizontal weave bands -->
+    <path d="M20 76 Q120 84 220 76" fill="none" stroke="#854b14" stroke-width="5" opacity="0.55" />
+    <path d="M26 96 Q120 104 214 96" fill="none" stroke="#854b14" stroke-width="5" opacity="0.55" />
+    <path d="M36 116 Q120 123 204 116" fill="none" stroke="#854b14" stroke-width="5" opacity="0.55" />
+    <!-- Vertical weave ribs -->
+    <g stroke="#783f0f" stroke-width="4.5" opacity="0.5">
+      <line x1="60" y1="56" x2="72" y2="134" />
+      <line x1="90" y1="56" x2="96" y2="134" />
+      <line x1="120" y1="56" x2="120" y2="134" />
+      <line x1="150" y1="56" x2="144" y2="134" />
+      <line x1="180" y1="56" x2="168" y2="134" />
+    </g>
+    <!-- Soft lower shadow -->
+    <rect x="20" y="106" width="200" height="32" fill="#4a2511" opacity="0.22" />
+    <!-- Checker highlights -->
+    <g fill="#fef3c7" opacity="0.26">
+      <rect x="65" y="64" width="22" height="10" rx="3" />
+      <rect x="124" y="64" width="22" height="10" rx="3" />
+      <rect x="94" y="83" width="22" height="10" rx="3" />
+      <rect x="150" y="83" width="20" height="10" rx="3" />
+      <rect x="70" y="103" width="20" height="10" rx="3" />
+      <rect x="123" y="103" width="20" height="10" rx="3" />
+    </g>
+  </g>
+  <!-- Cute red picnic cloth liner peeking over the front rim -->
+  <path d="M58 56 L84 82 L106 60 L120 75 L134 60 L156 82 L182 56 Z"
+        fill="#ef4444" stroke="#3d1f0e" stroke-width="4" stroke-linejoin="round" />
+  <path d="M68 58 L84 74 L98 60 M142 60 L156 74 L172 58"
+        fill="none" stroke="#fecaca" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
+  <!-- Thick rounded braided front rim -->
+  <rect x="18" y="46" width="204" height="20" rx="10"
+        fill="url(#basketRim)" stroke="#3d1f0e" stroke-width="5" />
+  <!-- Rim gloss -->
+  <path d="M32 52 L208 52" stroke="#fef9c3" stroke-width="3.5" stroke-linecap="round" opacity="0.65" />
+</svg>
