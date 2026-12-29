@@ -400,10 +400,14 @@ export class GameEngine {
 
   createFruitBody(fruitKey) {
     const def = getFruitDef(fruitKey);
+    const isSpecial =
+      Array.isArray(this.level.specialShotIndices) &&
+      this.level.specialShotIndices.includes(this.shotIndex);
     return {
       shotId: `${this.shotIndex}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
       scored: false,
       penaltyApplied: false,
+      isSpecial,
       hitBonusIds: new Set(),
       fruitKey: def.key,
       label: def.label,
@@ -955,9 +959,10 @@ export class GameEngine {
           const baseDelivery = this.level.pointsPerMatch ?? SCORING.CORRECT_DELIVERY;
           const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints ?? 0 : 0;
           const movingBonus = basket.motion ? this.level.movingBonusPoints ?? 0 : 0;
+          const specialBonus = f.isSpecial ? this.level.specialBonusPoints ?? 150 : 0;
           const diffMult = this.difficulty?.scoreMultiplier ?? 1;
           const pts = Math.round(
-            (baseDelivery * comboMult + comboBonus + bankBonus + movingBonus) * diffMult
+            (baseDelivery * comboMult + comboBonus + bankBonus + movingBonus + specialBonus) * diffMult
           );
 
           const recorded = this.stateManager.recordMatch(this.shotIndex, pts, comboBonus);
@@ -984,13 +989,15 @@ export class GameEngine {
           this.triggerScreenShake(nextStreak >= 2 ? 7.5 : 5.5);
 
           const tag =
-            bankBonus > 0
-              ? 'BANK!'
-              : nextStreak >= 2
-                ? `${comboMult}× COMBO!`
-                : movingBonus > 0
-                  ? 'NICE!'
-                  : 'MATCH!';
+            specialBonus > 0
+              ? 'GOLDEN +150!'
+              : bankBonus > 0
+                ? 'BANK!'
+                : nextStreak >= 2
+                  ? `${comboMult}× COMBO!`
+                  : movingBonus > 0
+                    ? 'NICE!'
+                    : 'MATCH!';
           this.spawnPopup(
             `+${pts} ${tag}`,
             basket.x,

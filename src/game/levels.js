@@ -695,11 +695,13 @@ export const ROYAL_ORCHARD_LEVEL = Object.freeze({
     strawberry: 1.0,
     banana: 1.0,
   },
-  maxShots: 9,
-  timeLimit: 55,
+  maxShots: 8,
+  timeLimit: 60,
   targetMatches: 5,
-  targetScore: 950,
+  targetScore: 1050,
   targetAccuracy: 70,
+  specialShotIndices: [2, 5],
+  specialBonusPoints: 150,
   pointsPerMatch: SCORING.CORRECT_DELIVERY,
   wrongPenalty: SCORING.WRONG_BASKET_PENALTY,
   bankBonusPoints: 45,
@@ -720,8 +722,9 @@ export const ROYAL_ORCHARD_LEVEL = Object.freeze({
     { id: 'fruits', label: '4 FRUITS', color: '#f472b6' },
   ],
   bonusTargets: [
-    { id: 'ring-left', x: 425, y: 395, radius: 34, points: 75, label: '+75 RING!' },
-    { id: 'ring-right', x: 855, y: 395, radius: 34, points: 75, label: '+75 RING!' },
+    { id: 'ring-left', x: 425, y: 395, radius: 34, points: 150, label: '+150!' },
+    { id: 'ring-right', x: 855, y: 395, radius: 34, points: 150, label: '+150!' },
+    { id: 'ring-crown', x: 640, y: 122, radius: 32, points: 150, label: '+150!' },
   ],
   obstacles: [
     {

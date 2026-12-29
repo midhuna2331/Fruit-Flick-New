@@ -1266,6 +1266,17 @@ export class Renderer {
 
     const { image, def } = this.assets.getFruit(fruit.fruitKey);
 
+    if (fruit.isSpecial && state.status === GameState.PLAYING) {
+      const pulse = (Math.sin(performance.now() * 0.009) + 1) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = 0.5 + pulse * 0.35;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(x, y, fruit.radius * (1.28 + pulse * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     if (image) {
       drawSprite(ctx, image, x, y, {
         width: size,
