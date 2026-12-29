@@ -13,10 +13,12 @@ export const PHYSICS = Object.freeze({
   MIN_LAUNCH_DRAG: 18, // minimum pull to trigger a launch
   POWER_SCALE: 5.5, // maps drag px -> initial launch speed
   MAX_LAUNCH_SPEED: 1140, // virtual px / s cap
+  MAX_SIM_SPEED: 1420, // hard safety cap to prevent tunneling or runaway bounces
   WALL_RESTITUTION: 0.64, // left / right / ceiling bounce
   FLOOR_RESTITUTION: 0.44, // grassy meadow bounce
   RIM_RESTITUTION: 0.56, // basket rim bounce
   SIDE_RESTITUTION: 0.52, // basket outer side bounce
+  BARRIER_RESTITUTION: 0.78, // lively cartoon bounce off moving bumper gate
   GROUND_FRICTION: 0.86, // horizontal slowdown on floor impact
   GROUND_SLIDE_DRAG: 2.8, // continuous rolling/sliding friction
   REST_SPEED_THRESHOLD: 38, // speed below which the fruit settles
@@ -330,6 +332,194 @@ export function resolveBasketCollision(body, basket, config = PHYSICS) {
   }
 
   return null;
+}
+
+/**
+ * Advances a moving obstacle (barrier gate or spinning saw hazard) smoothly
+ * along its configured bounds and updates its rotation animation.
+ */
+export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1) {
+  stepBasketMotion(obstacle, step, time, speedMultiplier);
+
+  if (obstacle.spinSpeed) {
+    obstacle.prevRotation = obstacle.rotation ?? 0;
+    obstacle.rotation = (obstacle.rotation ?? 0) + obstacle.spinSpeed * speedMultiplier * step;
+  }
+
+  if (obstacle.hitTimer > 0) {
+    obstacle.hitTimer = Math.max(0, obstacle.hitTimer - step);
+  }
+}
+
+/**
+ * Resolves a flying fruit against a moving obstacle:
+ * - 'barrier': rounded AABB bounce with momentum transfer from moving gate
+ * - 'hazard': circle-vs-circle danger hit trigger
+ */
+export function resolveObstacleCollision(body, obstacle, config = PHYSICS) {
+  const oVx = obstacle.vx ?? 0;
+  const oVy = obstacle.vy ?? 0;
+
+  if (obstacle.type === 'hazard') {
+    const hazardR = obstacle.hitRadius ?? obstacle.radius ?? 28;
+    const dx = body.x - obstacle.x;
+    const dy = body.y - obstacle.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = body.radius * 0.85 + hazardR;
+
+    if (dist <= minDist) {
+      const nx = dist > 0.0001 ? dx / dist : 0;
+      const ny = dist > 0.0001 ? dy / dist : -1;
+      return {
+        type: 'hazard',
+        obstacle,
+        x: obstacle.x + nx * hazardR,
+        y: obstacle.y + ny * hazardR,
+        nx,
+        ny,
+        impactSpeed: Math.hypot(body.vx - oVx, body.vy - oVy),
+      };
+    }
+
+    return null;
+  }
+
+  // Moving padded barrier (rounded rectangle vs circle)
+  const halfW = (obstacle.width ?? 36) * 0.5;
+  const halfH = (obstacle.height ?? 120) * 0.5;
+  const closestX = clamp(body.x, obstacle.x - halfW, obstacle.x + halfW);
+  const closestY = clamp(body.y, obstacle.y - halfH, obstacle.y + halfH);
+
+  let dx = body.x - closestX;
+  let dy = body.y - closestY;
+  let dist = Math.hypot(dx, dy);
+
+  if (dist >= body.radius) {
+    return null;
+  }
+
+  // If center penetrated completely inside the barrier box, push out nearest face
+  let nx = 0;
+  let ny = 0;
+  let overlap = 0;
+
+  if (dist < 0.0001) {
+    const penLeft = Math.abs(body.x - (obstacle.x - halfW));
+    const penRight = Math.abs(obstacle.x + halfW - body.x);
+    const penTop = Math.abs(body.y - (obstacle.y - halfH));
+    const penBottom = Math.abs(obstacle.y + halfH - body.y);
+    const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+    if (minPen === penLeft) {
+      nx = -1;
+      overlap = penLeft + body.radius;
+    } else if (minPen === penRight) {
+      nx = 1;
+      overlap = penRight + body.radius;
+    } else if (minPen === penTop) {
+      ny = -1;
+      overlap = penTop + body.radius;
+    } else {
+      ny = 1;
+      overlap = penBottom + body.radius;
+    }
+  } else {
+    nx = dx / dist;
+    ny = dy / dist;
+    overlap = body.radius - dist;
+  }
+
+  body.x += nx * (overlap + 0.5);
+  body.y += ny * (overlap + 0.5);
+
+  const relVx = body.vx - oVx;
+  const relVy = body.vy - oVy;
+  const relVn = relVx * nx + relVy * ny;
+  const restitution = obstacle.restitution ?? config.BARRIER_RESTITUTION;
+  const impactSpeed = Math.abs(relVn);
+
+  if (relVn < 0) {
+    body.vx -= (1 + restitution) * relVn * nx;
+    body.vy -= (1 + restitution) * relVn * ny;
+    body.angularVel = clamp(body.vx * config.LAUNCH_SPIN_FACTOR, -10, 10);
+  } else if (Math.abs(oVx) > 10 || Math.abs(oVy) > 10) {
+    body.vx += oVx * 0.45;
+    body.vy += oVy * 0.45;
+  }
+
+  return {
+    type: 'barrier',
+    obstacle,
+    x: closestX,
+    y: closestY,
+    nx,
+    ny,
+    impactSpeed: Math.max(impactSpeed, 140),
+  };
+}
+
+/**
+ * Safety guard preventing invalid fruit movement:
+ * - Guards against NaN / Infinity values
+ * - Caps maximum velocity to prevent tunneling
+ * - Strictly clamps position inside arena boundaries after all collisions
+ */
+export function sanitizeFruitState(body, bounds = DEFAULT_BOUNDS, config = PHYSICS) {
+  const r = Number.isFinite(body.radius) && body.radius > 0 ? body.radius : 36;
+  const minX = bounds.left + r;
+  const maxX = bounds.right - r;
+  const minY = bounds.top + r;
+  const maxY = bounds.ground - r;
+
+  if (!Number.isFinite(body.x) || !Number.isFinite(body.y)) {
+    body.x = (minX + maxX) * 0.5;
+    body.y = (minY + maxY) * 0.5;
+    body.prevX = body.x;
+    body.prevY = body.y;
+    body.vx = 0;
+    body.vy = 0;
+    return true;
+  }
+
+  if (!Number.isFinite(body.vx) || !Number.isFinite(body.vy)) {
+    body.vx = 0;
+    body.vy = 0;
+  }
+
+  if (!Number.isFinite(body.rotation)) body.rotation = 0;
+  if (!Number.isFinite(body.angularVel)) body.angularVel = 0;
+
+  // Hard velocity cap to prevent runaway bounces or tunneling
+  const maxSpd = config.MAX_SIM_SPEED ?? 1420;
+  const spd = Math.hypot(body.vx, body.vy);
+  if (spd > maxSpd) {
+    const scale = maxSpd / spd;
+    body.vx *= scale;
+    body.vy *= scale;
+  }
+
+  let clamped = false;
+  if (body.x < minX) {
+    body.x = minX;
+    if (body.vx < 0) body.vx = -body.vx * config.WALL_RESTITUTION;
+    clamped = true;
+  } else if (body.x > maxX) {
+    body.x = maxX;
+    if (body.vx > 0) body.vx = -body.vx * config.WALL_RESTITUTION;
+    clamped = true;
+  }
+
+  if (body.y < minY) {
+    body.y = minY;
+    if (body.vy < 0) body.vy = -body.vy * config.WALL_RESTITUTION;
+    clamped = true;
+  } else if (body.y > maxY) {
+    body.y = maxY;
+    if (body.vy > 0) body.vy = 0;
+    clamped = true;
+  }
+
+  return clamped;
 }
 
 /**

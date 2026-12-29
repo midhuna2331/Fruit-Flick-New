@@ -13,8 +13,11 @@ import {
   computeLaunchVector,
   predictTrajectory,
   resolveBasketCollision,
+  resolveObstacleCollision,
+  sanitizeFruitState,
   stepBasketMotion,
   stepFruitPhysics,
+  stepObstacleMotion,
 } from './physics.js';
 import { Renderer } from './renderer.js';
 import { GameState, StateManager } from './state.js';
@@ -108,10 +111,14 @@ export class GameEngine {
     this.activePadIndex = 0;
     this.launchAnchor = this.getLaunchPoint(0);
     this.baskets = this.createBaskets();
+    this.obstacles = this.createObstacles();
     this.fruit = this.createFruitBody(getShotFruit(this.level, 0, this.shotQueue));
     this.fruitMotionTrail = [];
     this.particles = [];
     this.popups = [];
+    this.impacts = [];
+    this.screenShake = 0;
+    this.hitstopTimer = 0;
     this.pendingEnd = null;
     this.lastReportedSecond = level.timeLimit;
     this.worldTime = 0;
@@ -240,6 +247,51 @@ export class GameEngine {
     for (const b of this.baskets) {
       stepBasketMotion(b, step, time, this.basketSpeedMultiplier);
     }
+  }
+
+  createObstacles() {
+    if (!Array.isArray(this.level.obstacles)) return [];
+    return this.level.obstacles.map((def) => ({
+      ...def,
+      motion: def.motion ? { ...def.motion } : null,
+      motionDir: def.motion?.direction >= 0 ? 1 : -1,
+      motionPhase: def.motion?.phase ?? 0,
+      prevX: def.x,
+      prevY: def.y,
+      vx: 0,
+      vy: 0,
+      rotation: 0,
+      prevRotation: 0,
+      hitTimer: 0,
+      scaleX: 1,
+      scaleY: 1,
+    }));
+  }
+
+  updateObstacleMotion(step, time) {
+    const relax = Math.min(1, step * 12);
+    for (const obs of this.obstacles) {
+      stepObstacleMotion(obs, step, time, this.basketSpeedMultiplier);
+      obs.scaleX += (1 - obs.scaleX) * relax;
+      obs.scaleY += (1 - obs.scaleY) * relax;
+    }
+  }
+
+  spawnImpact(x, y, color = '#fff9eb', maxRadius = 64, life = 0.28, starburst = false) {
+    this.impacts.push({
+      x,
+      y,
+      color,
+      radius: 10,
+      maxRadius,
+      age: 0,
+      life,
+      starburst,
+    });
+  }
+
+  triggerScreenShake(intensity) {
+    this.screenShake = Math.min(18, Math.max(this.screenShake, intensity));
   }
 
   createFruitBody(fruitKey) {
@@ -422,10 +474,14 @@ export class GameEngine {
     this.activePadIndex = 0;
     this.launchAnchor = this.getLaunchPoint(0);
     this.baskets = this.createBaskets();
+    this.obstacles = this.createObstacles();
     this.fruit = this.createFruitBody(getShotFruit(this.level, 0, this.shotQueue));
     this.fruitMotionTrail.length = 0;
     this.particles.length = 0;
     this.popups.length = 0;
+    this.impacts.length = 0;
+    this.screenShake = 0;
+    this.hitstopTimer = 0;
     this.pendingEnd = null;
     this.lastReportedSecond = this.level.timeLimit;
     this.worldTime = 0;
@@ -556,7 +612,7 @@ export class GameEngine {
       } else if (
         this.stateManager.is(GameState.PLAYING) &&
         !this.pendingEnd &&
-        (this.fruit.phase === 'settled' || this.fruit.phase === 'caught')
+        (this.fruit.phase === 'settled' || this.fruit.phase === 'caught' || this.fruit.phase === 'destroyed')
       ) {
         this.spawnNextFruitOrFinish();
       }
@@ -566,7 +622,7 @@ export class GameEngine {
   handleDragStart(pointer) {
     if (!this.stateManager.is(GameState.PLAYING) || this.pendingEnd) return false;
 
-    if (this.fruit.phase === 'settled' || this.fruit.phase === 'caught') {
+    if (this.fruit.phase === 'settled' || this.fruit.phase === 'caught' || this.fruit.phase === 'destroyed') {
       this.spawnNextFruitOrFinish();
     }
 
@@ -739,6 +795,8 @@ export class GameEngine {
 
           this.stateManager.recordMatch(pts);
           this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
+          this.spawnImpact(hit.hitX ?? f.x, hit.mouthY, '#86efac', 72, 0.34, true);
+          this.triggerScreenShake(5);
 
           const tag = bankBonus > 0 ? 'BANK!' : movingBonus > 0 ? 'NICE!' : 'MATCH!';
           this.spawnPopup(
@@ -828,11 +886,12 @@ export class GameEngine {
 
       this.debug.alpha = this.accumulator / PHYSICS.FIXED_STEP;
     } else {
-      // Animate factory tracks & showcase subtly while on the Menu screen
+      // Animate factory tracks & obstacles subtly while on the Menu screen
       if (this.stateManager.is(GameState.MENU)) {
         this.state.elapsed += dt;
         this.worldTime += dt;
         this.updateBasketMotion(dt, this.worldTime);
+        this.updateObstacleMotion(dt, this.worldTime);
       }
       this.debug.alpha = 1;
     }
@@ -844,7 +903,66 @@ export class GameEngine {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  handleObstacleCollisions(f) {
+    if (f.phase !== 'flying' || this.obstacles.length === 0) return false;
+
+    for (const obs of this.obstacles) {
+      const hit = resolveObstacleCollision(f, obs, PHYSICS);
+      if (!hit) continue;
+
+      if (hit.type === 'hazard') {
+        const def = FRUIT_DEFS[f.fruitKey];
+        f.phase = 'destroyed';
+        f.alpha = 0;
+        f.vx = 0;
+        f.vy = 0;
+        f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : 0.62;
+
+        obs.hitTimer = 0.28;
+        obs.scaleX = 1.24;
+        obs.scaleY = 1.24;
+
+        this.hitstopTimer = 0.06;
+        this.triggerScreenShake(12);
+        this.spawnImpact(hit.x, hit.y, '#ef4444', 90, 0.36, true);
+        this.spawnParticles(hit.x, hit.y, def.juiceColor, '#fde047', 18, 420);
+        this.spawnPopup('SPLAT!', hit.x, hit.y - 36, '#fca5a5', 1.2);
+        this.audio.play('hazard');
+        return true;
+      }
+
+      if (hit.type === 'barrier') {
+        f.bounces += 1;
+        f.wallBounces += 1;
+        obs.hitTimer = 0.2;
+        obs.scaleX = 1.18;
+        obs.scaleY = 0.92;
+
+        const squash = clamp(hit.impactSpeed / 780, 0.1, 0.28);
+        f.scaleX = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 - squash : 1 + squash;
+        f.scaleY = Math.abs(hit.nx) > Math.abs(hit.ny) ? 1 + squash : 1 - squash;
+
+        this.triggerScreenShake(clamp(hit.impactSpeed / 140, 3, 8));
+        this.spawnImpact(hit.x, hit.y, '#fde047', 58, 0.25, true);
+        this.spawnParticles(hit.x, hit.y, '#fde047', '#fff9eb', 9, 240);
+        this.spawnPopup('CLANG!', hit.x, hit.y - 34, '#fde047', 0.92);
+        this.audio.play('clang');
+      }
+    }
+
+    return false;
+  }
+
   fixedUpdate(step) {
+    // Decay camera micro-shake smoothly even during brief hitstop
+    this.screenShake *= Math.exp(-18 * step);
+    if (this.screenShake < 0.15) this.screenShake = 0;
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - step);
+      return;
+    }
+
     this.state.elapsed += step;
     this.worldTime += step;
 
@@ -870,8 +988,9 @@ export class GameEngine {
     const f = this.fruit;
     const relax = Math.min(1, step * 11);
 
-    // Move baskets along conveyor rails / hydraulic lifts
+    // Move baskets & obstacles smoothly along configured tracks
     this.updateBasketMotion(step, this.worldTime);
+    this.updateObstacleMotion(step, this.worldTime);
 
     for (const b of this.baskets) {
       b.scaleX += (1 - b.scaleX) * relax;
@@ -934,11 +1053,22 @@ export class GameEngine {
         }
       }
 
-      const caught = this.handleBasketCollisions(f);
+      const destroyed = this.handleObstacleCollisions(f);
 
-      if (!caught && (result.settled || f.flightTime > 5.0)) {
-        f.phase = 'settled';
-        f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
+      if (!destroyed) {
+        const caught = this.handleBasketCollisions(f);
+        // Prevent any invalid coordinates, NaNs, or runaway velocities after all collisions
+        sanitizeFruitState(f, this.bounds, PHYSICS);
+
+        if (!caught && (result.settled || f.flightTime > 5.0)) {
+          f.phase = 'settled';
+          f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
+        }
+      }
+    } else if (f.phase === 'destroyed') {
+      f.respawnTimer -= step;
+      if (f.respawnTimer <= 0 && !this.pendingEnd) {
+        this.spawnNextFruitOrFinish();
       }
     } else if (f.phase === 'caught') {
       // Deliver & ride smoothly inside the moving basket cavity with gentle centering
@@ -998,6 +1128,14 @@ export class GameEngine {
       pop.vy *= Math.exp(-2.8 * step);
     }
 
+    for (let i = this.impacts.length - 1; i >= 0; i -= 1) {
+      const imp = this.impacts[i];
+      imp.age += step;
+      if (imp.age >= imp.life) {
+        this.impacts.splice(i, 1);
+      }
+    }
+
     this.callbacks.onFixedUpdate?.(step, this.state, this.input);
   }
 
@@ -1016,8 +1154,11 @@ export class GameEngine {
       aim: this.aim,
       bounds: this.bounds,
       baskets: this.baskets,
+      obstacles: this.obstacles,
       particles: this.particles,
       popups: this.popups,
+      impacts: this.impacts,
+      screenShake: this.screenShake,
       worldTime: this.worldTime,
       debug: this.debug,
       alpha: this.debug.alpha,

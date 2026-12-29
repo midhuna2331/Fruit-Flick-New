@@ -13,8 +13,9 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Distinct cartoon factory background with skylights, brass pipes, spinning gears, and caution floor
    - 3 non-overlapping moving baskets: upper & lower counter-moving **conveyor rails** (`APPLES`, `ORANGES`) plus a right-side vertical **hydraulic lift** (`MELONS`)
    - 2 alternating launch decks (**DECK A** lower platform & **DECK B** suspended crane deck)
+   - Moving vertical **bumper barrier gate** (`CLANG!` bounce & recoil) and patrolling spinning **saw hazard** (`SPLAT!` impact, screen shake & hitstop)
    - Balanced randomized 3-fruit spawning (`apple`, `orange`, `watermelon`) with no back-to-back repeats
-   - Visual challenge indicators (`MOVING TRACKS`, `DECK 1/2`, `3 FRUITS`) and live basket motion chevrons
+   - Visual challenge indicators (`MOVING TRACKS`, `BARRIER & SAW`, `DECK 1/2`, `3 FRUITS`) and live basket motion chevrons
    - Match **7** fruits in **12 shots** & **75 seconds** (`+15` match, `+5` moving bonus, `+10` bank bonus)
 
 ## Controls

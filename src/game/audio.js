@@ -117,6 +117,12 @@ export class AudioManager {
       case 'miss':
         this.playMiss();
         break;
+      case 'clang':
+        this.playClang();
+        break;
+      case 'hazard':
+        this.playHazard();
+        break;
       case 'button':
         this.playButton();
         break;
@@ -171,6 +177,16 @@ export class AudioManager {
 
   playMiss() {
     this.tone({ type: 'sawtooth', startFreq: 280, endFreq: 120, duration: 0.24, gain: 0.16 });
+  }
+
+  playClang() {
+    this.tone({ type: 'square', startFreq: 420, endFreq: 260, duration: 0.09, gain: 0.11 });
+    this.tone({ type: 'triangle', startFreq: 780, endFreq: 520, duration: 0.14, gain: 0.12, delay: 0.01 });
+  }
+
+  playHazard() {
+    this.tone({ type: 'sawtooth', startFreq: 340, endFreq: 95, duration: 0.22, gain: 0.2 });
+    this.tone({ type: 'square', startFreq: 180, endFreq: 70, duration: 0.26, gain: 0.12, delay: 0.04 });
   }
 
   playButton() {

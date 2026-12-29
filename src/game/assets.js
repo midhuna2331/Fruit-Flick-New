@@ -8,6 +8,8 @@ import basketBackUrl from '../../assets/images/basket/basket-back.svg';
 import basketFrontUrl from '../../assets/images/basket/basket-front.svg';
 import orchardBgUrl from '../../assets/images/backgrounds/orchard-bg.svg';
 import factoryBgUrl from '../../assets/images/backgrounds/factory-bg.svg';
+import bumperGateUrl from '../../assets/images/obstacles/bumper-gate.svg';
+import sawHazardUrl from '../../assets/images/obstacles/saw-hazard.svg';
 
 /**
  * Consistent color palette & outline tokens shared across sprites and canvas FX.
@@ -100,6 +102,8 @@ export const SPRITE_MANIFEST = Object.freeze({
   'basket:front': basketFrontUrl,
   'bg:orchard': orchardBgUrl,
   'bg:factory': factoryBgUrl,
+  'obs:barrier': bumperGateUrl,
+  'obs:hazard': sawHazardUrl,
 });
 
 function loadImage(src) {

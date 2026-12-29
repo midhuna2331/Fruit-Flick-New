@@ -68,8 +68,11 @@ export class Renderer {
       aim,
       bounds,
       baskets,
+      obstacles,
       particles,
       popups,
+      impacts,
+      screenShake,
       worldTime,
       debug,
       alpha,
@@ -96,8 +99,14 @@ export class Renderer {
         : 'rgba(61, 31, 14, 0.14)';
     ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
 
-    // 2. Virtual world space (1280 x 720 safe playfield)
+    // 2. Virtual world space (1280 x 720 safe playfield) with micro screen shake
     viewport.applyWorldTransform(ctx);
+    ctx.save();
+    if (screenShake > 0.1) {
+      const sx = (Math.random() - 0.5) * 2 * screenShake;
+      const sy = (Math.random() - 0.5) * 2 * screenShake;
+      ctx.translate(sx, sy);
+    }
     this.renderPlayfieldGuides(ctx, bounds, debug.enabled);
 
     // Animated factory gears on the back wall
@@ -109,6 +118,13 @@ export class Renderer {
     for (const basket of baskets) {
       if (basket.motion) {
         this.renderBasketTrack(ctx, basket, bounds, worldTime);
+      }
+    }
+
+    // Patrol tracks & animated moving obstacles (barrier gates & spinning saws)
+    if (Array.isArray(obstacles)) {
+      for (const obs of obstacles) {
+        this.renderObstacleTrack(ctx, obs);
       }
     }
 
@@ -161,8 +177,15 @@ export class Renderer {
     }
 
     // Free fruit in front of baskets
-    if (state.status !== GameState.MENU && !fruit.caughtBasketId) {
+    if (state.status !== GameState.MENU && !fruit.caughtBasketId && fruit.phase !== 'destroyed') {
       this.renderFruitSprite(ctx, state, fruit, alpha);
+    }
+
+    // Animated barrier gates & spinning saw hazards
+    if (Array.isArray(obstacles)) {
+      for (const obs of obstacles) {
+        this.renderObstacle(ctx, obs, alpha, worldTime);
+      }
     }
 
     // Slingshot front elastic band & aim badge
@@ -175,7 +198,8 @@ export class Renderer {
       onCustomRender(ctx, { viewport, state, input, alpha, assets: this.assets });
     }
 
-    // Particles & floating score/feedback popups
+    // Impact shockwave rings, particles & floating score/feedback popups
+    this.renderImpacts(ctx, impacts);
     this.renderParticles(ctx, particles);
     this.renderPopups(ctx, popups);
 
@@ -185,6 +209,8 @@ export class Renderer {
     } else if (state.status === GameState.PLAYING && fruit.phase === 'ready' && state.shotsUsed === 0) {
       this.renderPlayHint(ctx, viewport, 'Drag back & aim for the matching basket!');
     }
+
+    ctx.restore(); // End micro screen shake transform
 
     // 3. Optional debug telemetry HUD
     if (debug.enabled) {
@@ -859,6 +885,143 @@ export class Renderer {
     ctx.arc(x, y, fruit.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  renderObstacleTrack(ctx, obs) {
+    if (!obs.motion) return;
+    const { axis, min, max } = obs.motion;
+
+    ctx.save();
+    if (axis === 'y') {
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(obs.x, min - 22);
+      ctx.lineTo(obs.x, max + 22);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(obs.x, min - 22, 8, 0, Math.PI * 2);
+      ctx.arc(obs.x, max + 22, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(min - 18, obs.y);
+      ctx.lineTo(max + 18, obs.y);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#991b1b';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(min - 18, obs.y, 7, 0, Math.PI * 2);
+      ctx.arc(max + 18, obs.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderObstacle(ctx, obs, alpha, time) {
+    const x = obs.prevX + (obs.x - obs.prevX) * alpha;
+    const y = obs.prevY + (obs.y - obs.prevY) * alpha;
+    const rot = obs.prevRotation + (obs.rotation - obs.prevRotation) * alpha;
+    const img = this.assets?.get(obs.spriteKey);
+
+    if (obs.type === 'hazard') {
+      // Subtle pulsing danger halo around spinning saw
+      const pulse = (Math.sin(time * 7) + 1) * 0.5;
+      ctx.save();
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.14 + pulse * 0.14})`;
+      ctx.beginPath();
+      ctx.arc(x, y, obs.radius + 10 + pulse * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const size = obs.radius * 2.25;
+      if (img) {
+        drawSprite(ctx, img, x, y, {
+          width: size,
+          height: size,
+          scaleX: obs.scaleX,
+          scaleY: obs.scaleY,
+          rotation: rot,
+          shadow: true,
+          shadowBlur: 10,
+          shadowOffsetY: 5,
+        });
+      }
+      return;
+    }
+
+    // Moving barrier gate
+    if (img) {
+      drawSprite(ctx, img, x, y, {
+        width: obs.width + 18,
+        height: obs.height + 16,
+        scaleX: obs.scaleX,
+        scaleY: obs.scaleY,
+        shadow: true,
+        shadowBlur: 10,
+        shadowOffsetY: 5,
+      });
+    }
+
+    // Brief warm white flash when struck
+    if (obs.hitTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.65, obs.hitTimer * 3.5);
+      ctx.fillStyle = '#fff9eb';
+      ctx.beginPath();
+      ctx.roundRect(x - obs.width * 0.5, y - obs.height * 0.5, obs.width, obs.height, 10);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  renderImpacts(ctx, impacts) {
+    if (!impacts || impacts.length === 0) return;
+
+    ctx.save();
+    for (let i = 0; i < impacts.length; i += 1) {
+      const imp = impacts[i];
+      const p = clamp(imp.age / imp.life, 0, 1);
+      const r = imp.radius + (imp.maxRadius - imp.radius) * (1 - (1 - p) * (1 - p));
+      const alpha = Math.max(0, 1 - p);
+
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.strokeStyle = imp.color;
+      ctx.lineWidth = Math.max(2, (1 - p) * 9);
+      ctx.beginPath();
+      ctx.arc(imp.x, imp.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (imp.starburst) {
+        ctx.strokeStyle = '#fff9eb';
+        ctx.lineWidth = Math.max(1.5, (1 - p) * 4.5);
+        const rays = 8;
+        for (let k = 0; k < rays; k += 1) {
+          const ang = (Math.PI * 2 * k) / rays + 0.2;
+          const r0 = r * 0.62;
+          const r1 = r * 1.16;
+          ctx.beginPath();
+          ctx.moveTo(imp.x + Math.cos(ang) * r0, imp.y + Math.sin(ang) * r0);
+          ctx.lineTo(imp.x + Math.cos(ang) * r1, imp.y + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+      }
+    }
     ctx.restore();
   }
 
