@@ -1,13 +1,13 @@
 import { distance } from '../utils/math.js';
 
-const TRAIL_LIFETIME = 0.22; // seconds
+const TRAIL_LIFETIME = 0.24; // seconds
 const MAX_TRAIL_POINTS = 28;
 const FLICK_MIN_SPEED = 450; // virtual units / sec
 const FLICK_MIN_DISTANCE = 18; // virtual units
 
 /**
  * Unified pointer (mouse, touch, stylus) and keyboard input manager.
- * Converts coordinates through Viewport and maintains a timed flick trail.
+ * Supports smooth drag-to-aim slingshot gestures as well as swipe/flick events.
  */
 export class InputManager {
   constructor(canvas, viewport, handlers = {}) {
@@ -34,6 +34,7 @@ export class InputManager {
       inside: false,
     };
 
+    this.dragging = false;
     this.trail = [];
     this.keys = new Set();
     this.lastFlick = null;
@@ -43,6 +44,7 @@ export class InputManager {
     this.handlePointerUp = this.handlePointerUp.bind(this);
     this.handlePointerCancel = this.handlePointerCancel.bind(this);
     this.handlePointerLeave = this.handlePointerLeave.bind(this);
+    this.handleContextMenu = this.handleContextMenu.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
@@ -54,6 +56,7 @@ export class InputManager {
     this.canvas.addEventListener('pointerup', this.handlePointerUp);
     this.canvas.addEventListener('pointercancel', this.handlePointerCancel);
     this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
 
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
@@ -66,6 +69,7 @@ export class InputManager {
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
     this.canvas.removeEventListener('pointercancel', this.handlePointerCancel);
     this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
 
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -73,6 +77,10 @@ export class InputManager {
   }
 
   reset() {
+    if (this.dragging) {
+      this.dragging = false;
+      this.handlers.onDragCancel?.();
+    }
     this.pointer.active = false;
     this.pointer.id = null;
     this.pointer.vx = 0;
@@ -87,7 +95,6 @@ export class InputManager {
   }
 
   update(dt) {
-    // Decay trail points so flick ribbons fade cleanly even when the pointer stops
     for (let i = this.trail.length - 1; i >= 0; i -= 1) {
       this.trail[i].age += dt;
       if (this.trail[i].age >= TRAIL_LIFETIME) {
@@ -95,7 +102,6 @@ export class InputManager {
       }
     }
 
-    // Smoothly damp velocity between pointer events
     const damping = Math.exp(-12 * dt);
     this.pointer.vx *= damping;
     this.pointer.vy *= damping;
@@ -146,7 +152,48 @@ export class InputManager {
     p.inside = this.viewport.isInsidePlayfield(coords.x, coords.y);
   }
 
+  handleContextMenu(event) {
+    if (this.dragging) {
+      event.preventDefault();
+      this.cancelActiveDrag();
+    }
+  }
+
+  cancelActiveDrag() {
+    if (!this.pointer.active) return;
+
+    try {
+      if (this.pointer.id !== null) {
+        this.canvas.releasePointerCapture?.(this.pointer.id);
+      }
+    } catch {
+      // Ignore release errors
+    }
+
+    const wasDragging = this.dragging;
+    this.dragging = false;
+    this.pointer.active = false;
+    this.pointer.id = null;
+    this.pointer.vx = 0;
+    this.pointer.vy = 0;
+    this.pointer.speed = 0;
+
+    if (wasDragging) {
+      this.handlers.onDragCancel?.();
+    }
+  }
+
   handlePointerDown(event) {
+    // Cancel active drag if user right-clicks
+    if (event.button === 2) {
+      if (this.dragging) {
+        this.cancelActiveDrag();
+      }
+      return;
+    }
+
+    // Only accept primary mouse button for mouse pointers
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (this.pointer.active && this.pointer.id !== event.pointerId) return;
 
     this.canvas.focus?.();
@@ -163,15 +210,27 @@ export class InputManager {
     this.updatePointerCoords(event, true);
     this.pointer.downX = this.pointer.x;
     this.pointer.downY = this.pointer.y;
-    this.pushTrailPoint(this.pointer.x, this.pointer.y);
 
     this.handlers.onPointerDown?.({ ...this.pointer });
+
+    const startedDrag = this.handlers.onDragStart?.({ ...this.pointer });
+    if (startedDrag) {
+      this.dragging = true;
+    } else {
+      this.pushTrailPoint(this.pointer.x, this.pointer.y);
+    }
   }
 
   handlePointerMove(event) {
     if (this.pointer.active && this.pointer.id !== event.pointerId) return;
 
     this.updatePointerCoords(event, false);
+
+    if (this.dragging) {
+      this.handlers.onDragMove?.({ ...this.pointer });
+      this.handlers.onPointerMove?.({ ...this.pointer });
+      return;
+    }
 
     if (this.pointer.active) {
       const segDist = distance(
@@ -212,6 +271,15 @@ export class InputManager {
       // Ignore if not captured
     }
 
+    if (this.dragging) {
+      this.dragging = false;
+      this.pointer.active = false;
+      this.pointer.id = null;
+      this.handlers.onDragEnd?.({ ...this.pointer });
+      this.handlers.onPointerUp?.({ ...this.pointer });
+      return;
+    }
+
     const totalDist = distance(
       this.pointer.downX,
       this.pointer.downY,
@@ -238,12 +306,7 @@ export class InputManager {
 
   handlePointerCancel(event) {
     if (this.pointer.id !== null && this.pointer.id !== event.pointerId) return;
-
-    this.pointer.active = false;
-    this.pointer.id = null;
-    this.pointer.vx = 0;
-    this.pointer.vy = 0;
-    this.pointer.speed = 0;
+    this.cancelActiveDrag();
     this.handlers.onPointerUp?.({ ...this.pointer });
   }
 
@@ -253,7 +316,13 @@ export class InputManager {
 
   handleKeyDown(event) {
     const { code } = event;
-    if (code === 'Space' || code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+    if (
+      code === 'Space' ||
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight'
+    ) {
       event.preventDefault();
     }
 

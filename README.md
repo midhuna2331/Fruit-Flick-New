@@ -27,15 +27,17 @@ HTML/CSS/JS cartoon fruit-flicking game project configured with Vite, cohesive S
     │   ├── assets.js             # Reusable sprite manifest, loader & drawSprite()
     │   ├── audio.js              # Procedural cartoon SFX & custom audio loader
     │   ├── state.js              # Game state machine & persistent best score
-    │   └── input.js              # Unified pointer/flick & keyboard input manager
+    │   ├── physics.js            # Gravity, drag, bounce physics & trajectory arc
+    │   └── input.js              # Unified mouse/touch drag & keyboard manager
     └── utils/
         └── math.js               # Shared helper utilities
 ```
 
 ## Controls
 
-- **Mouse / Touch / Stylus**: Flick or drag across the canvas
-- **Space / Enter**: Start or resume
+- **Mouse / Touch / Stylus**: Drag back to aim direction & power, release to launch
+- **Right-click / Esc (while aiming)**: Cancel shot
+- **Space / Enter**: Start, resume, or reload the next fruit
 - **P / Esc**: Pause or resume
 - **R**: Restart run
 - **M** (or **SFX** button): Toggle sound effects
