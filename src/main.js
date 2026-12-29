@@ -237,9 +237,10 @@ function syncResultOverlay(data) {
       `Matched ${data.matches} fruits · Max combo ${data.maxComboMultiplier || 1}× · ${formatClock(data.timeLeft)} left!`;
     const parts = [];
     if (data.comboBonusTotal > 0) parts.push(`+${data.comboBonusTotal} combo`);
-    if (data.bonusScore > 0) parts.push(`+${data.bonusScore} time & shots`);
+    if (data.remainingShotBonus > 0) parts.push(`+${data.remainingShotBonus} shots left`);
+    if (data.remainingTimeBonus > 0) parts.push(`+${data.remainingTimeBonus} time left`);
     if (parts.length > 0) {
-      bonusNoteEl.textContent = `Includes ${parts.join(' & ')} bonus!`;
+      bonusNoteEl.textContent = `Includes ${parts.join(' · ')}!`;
       bonusNoteEl.classList.remove('hidden');
     } else {
       bonusNoteEl.classList.add('hidden');

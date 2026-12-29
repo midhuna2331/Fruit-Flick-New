@@ -35,7 +35,11 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - 3 staggered launch decks (`FORGE A` low floor, `FORGE B` high catwalk, `FORGE C` mid ledge)
    - 6 strategically positioned obstacles running **distinct patterns simultaneously**: `GATE 1` (`pulse`), `GATE 2` (`wave`), `ZIGZAG` mini-gate (2D diagonal bounce box), `SAW 1` (`patrol`), `SAW 2` (`pulse`), and `SPINNER` (continuous rotating paddle)
    - Hazard warning triangle indicators & `SMALL TARGETS` / `SPEED` / `6 OBSTACLES` / `FORGE 1/3` chips
-   - Match **4** fruits in **7 shots** & **45 seconds** (`targetScore: 700`, `targetAccuracy: 70%`)
+   - Match **4** fruits in **7 shots** & **45 seconds** (`targetScore: 700`, `targetAccuracy: 70%`) — completing Level 4 automatically unlocks **Level 5**
+
+5. **Royal Harvest Finale** (Level 5 — unlocks after completing Level 4)
+   - Grand bazaar finale featuring all 4 core fruits, 4 tighter market stall baskets, waving overhead `BANNER` barrier, and counter-rotating `CROWN` paddle
+   - Match **5** fruits in **8 shots** & **50 seconds** (`targetScore: 950`, `targetAccuracy: 75%`, `+25`/remaining shot reward)
 
 ## Fruit Types & Physics Identities
 

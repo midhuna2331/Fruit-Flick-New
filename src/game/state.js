@@ -47,6 +47,8 @@ export function createInitialState(level = TUTORIAL_LEVEL, difficultyId = 'norma
     difficultyLabel: preset.label,
     score: 0,
     bonusScore: 0,
+    remainingShotBonus: 0,
+    remainingTimeBonus: 0,
     bestScore: loadBestScore(),
     matches: 0,
     misses: 0,
@@ -130,6 +132,8 @@ export class StateManager {
     this.data.levelName = level.name;
     this.data.score = 0;
     this.data.bonusScore = 0;
+    this.data.remainingShotBonus = 0;
+    this.data.remainingTimeBonus = 0;
     this.data.matches = 0;
     this.data.misses = 0;
     this.data.wrongDeliveries = 0;

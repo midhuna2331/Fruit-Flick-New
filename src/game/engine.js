@@ -505,14 +505,22 @@ export class GameEngine {
 
     if (outcome === 'win') {
       const scoreMult = this.difficulty?.scoreMultiplier ?? 1;
-      const timeBonus = Math.max(0, Math.ceil(this.state.timeLeft)) * this.level.timeBonusPerSecond;
-      const shotBonus = this.state.shotsLeft * this.level.shotBonusPerLeft;
-      const totalBonus = Math.round((timeBonus + shotBonus) * scoreMult);
+      const timeBonus = Math.round(
+        Math.max(0, Math.ceil(this.state.timeLeft)) * this.level.timeBonusPerSecond * scoreMult
+      );
+      const shotBonus = Math.round(
+        this.state.shotsLeft * this.level.shotBonusPerLeft * scoreMult
+      );
+      const totalBonus = timeBonus + shotBonus;
+      this.state.remainingTimeBonus = timeBonus;
+      this.state.remainingShotBonus = shotBonus;
       this.state.bonusScore = totalBonus;
       this.stateManager.addScore(totalBonus);
       this.stateManager.setOutcome('win', reason);
       this.audio.play('win');
     } else {
+      this.state.remainingTimeBonus = 0;
+      this.state.remainingShotBonus = 0;
       this.state.bonusScore = 0;
       this.stateManager.setOutcome('lose', reason);
       this.audio.play('gameOver');
