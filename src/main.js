@@ -4,8 +4,11 @@ import { GameState } from './game/state.js';
 const appEl = document.getElementById('app');
 const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score');
+const matchesEl = document.getElementById('matches');
+const shotsEl = document.getElementById('shots');
+const timerEl = document.getElementById('timer');
+const timerPillEl = document.getElementById('timer-pill');
 const bestScoreEl = document.getElementById('best-score');
-const stateBadgeEl = document.getElementById('state-badge');
 const pauseBtn = document.getElementById('pause-btn');
 const debugBtn = document.getElementById('debug-btn');
 const muteBtn = document.getElementById('mute-btn');
@@ -16,8 +19,13 @@ const overlays = {
   [GameState.GAME_OVER]: document.getElementById('overlay-gameover'),
 };
 
+const resultCardEl = document.getElementById('result-card');
+const resultTitleEl = document.getElementById('result-title');
+const resultSubtitleEl = document.getElementById('result-subtitle');
 const finalScoreEl = document.getElementById('final-score');
+const finalMatchesEl = document.getElementById('final-matches');
 const finalBestEl = document.getElementById('final-best');
+const bonusNoteEl = document.getElementById('bonus-note');
 
 const startBtn = document.getElementById('start-btn');
 const resumeBtn = document.getElementById('resume-btn');
@@ -26,9 +34,53 @@ const menuBtn = document.getElementById('menu-btn');
 const playAgainBtn = document.getElementById('play-again-btn');
 const gameOverMenuBtn = document.getElementById('gameover-menu-btn');
 
+function formatClock(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function syncHud(data) {
+  scoreEl.textContent = String(data.score);
+  bestScoreEl.textContent = String(data.bestScore);
+  matchesEl.textContent = `${data.matches}/${data.targetMatches}`;
+  shotsEl.textContent = String(data.shotsLeft);
+  timerEl.textContent = formatClock(data.timeLeft);
+
+  const isUrgent = data.status === GameState.PLAYING && data.timeLeft <= 10;
+  timerPillEl.classList.toggle('urgent', isUrgent);
+}
+
+function syncResultOverlay(data) {
+  const isWin = data.outcome === 'win';
+  resultCardEl.classList.toggle('win', isWin);
+  resultCardEl.classList.toggle('lose', !isWin);
+
+  if (isWin) {
+    resultTitleEl.textContent = 'You Win!';
+    resultSubtitleEl.textContent =
+      `Matched ${data.matches} fruits with ${data.shotsLeft} shots & ${formatClock(data.timeLeft)} left!`;
+    if (data.bonusScore > 0) {
+      bonusNoteEl.textContent = `Includes +${data.bonusScore} time & shots bonus!`;
+      bonusNoteEl.classList.remove('hidden');
+    } else {
+      bonusNoteEl.classList.add('hidden');
+    }
+  } else {
+    resultTitleEl.textContent = data.endReason === 'time' ? "Time's Up!" : 'Out of Shots!';
+    resultSubtitleEl.textContent =
+      `You matched ${data.matches}/${data.targetMatches} fruits. Give it another try!`;
+    bonusNoteEl.classList.add('hidden');
+  }
+
+  finalScoreEl.textContent = String(data.score);
+  finalMatchesEl.textContent = `${data.matches}/${data.targetMatches}`;
+  finalBestEl.textContent = String(data.bestScore);
+}
+
 function syncOverlays(status, data) {
   appEl.dataset.state = status;
-  stateBadgeEl.textContent = status.toUpperCase();
 
   for (const [key, element] of Object.entries(overlays)) {
     if (!element) continue;
@@ -39,17 +91,17 @@ function syncOverlays(status, data) {
   pauseBtn.disabled = !canPause;
   pauseBtn.textContent = status === GameState.PAUSED ? 'Resume' : 'Pause';
 
+  syncHud(data);
+
   if (status === GameState.GAME_OVER) {
-    finalScoreEl.textContent = String(data.score);
-    finalBestEl.textContent = String(data.bestScore);
+    syncResultOverlay(data);
   }
 }
 
 const engine = new GameEngine({
   canvas,
-  onScoreChange(score, bestScore) {
-    scoreEl.textContent = String(score);
-    bestScoreEl.textContent = String(bestScore);
+  onHudChange(data) {
+    syncHud(data);
   },
   onStateChange(nextState, _prevState, data) {
     syncOverlays(nextState, data);

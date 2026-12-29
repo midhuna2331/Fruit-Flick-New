@@ -9,12 +9,14 @@ export const PHYSICS = Object.freeze({
   FIXED_STEP: 1 / 60,
   GRAVITY: 980, // virtual px / s^2
   AIR_DRAG: 0.12, // gentle linear air resistance
-  MAX_DRAG_DISTANCE: 195, // virtual px for 100% power
+  MAX_DRAG_DISTANCE: 210, // virtual px for 100% power
   MIN_LAUNCH_DRAG: 18, // minimum pull to trigger a launch
   POWER_SCALE: 5.5, // maps drag px -> initial launch speed
-  MAX_LAUNCH_SPEED: 1080, // virtual px / s cap
+  MAX_LAUNCH_SPEED: 1140, // virtual px / s cap (easily reaches far basket)
   WALL_RESTITUTION: 0.64, // left / right / ceiling bounce
   FLOOR_RESTITUTION: 0.44, // grassy meadow bounce
+  RIM_RESTITUTION: 0.56, // basket rim bounce
+  SIDE_RESTITUTION: 0.52, // basket outer side bounce
   GROUND_FRICTION: 0.86, // horizontal slowdown on floor impact
   GROUND_SLIDE_DRAG: 2.8, // continuous rolling/sliding friction
   REST_SPEED_THRESHOLD: 38, // speed below which the fruit settles
@@ -70,7 +72,7 @@ export function computeLaunchVector(anchorX, anchorY, pointerX, pointerY, config
   const angleDeg = Math.round((angle * 180) / Math.PI);
 
   return {
-    dx: -nx * clampedDistance, // pulled fruit offset from anchor
+    dx: -nx * clampedDistance,
     dy: -ny * clampedDistance,
     pullX: nx * clampedDistance,
     pullY: ny * clampedDistance,
@@ -86,6 +88,121 @@ export function computeLaunchVector(anchorX, anchorY, pointerX, pointerY, config
 }
 
 /**
+ * Returns collision geometry for a stationary woven basket.
+ */
+export function getBasketGeometry(basket) {
+  const rimY = basket.y - basket.height * 0.14;
+  const halfOuterRim = basket.width * 0.43;
+  const innerMouthHalf = basket.width * 0.34;
+  const bodyTop = rimY + 6;
+  const bodyBottom = basket.y + basket.height * 0.44;
+  const bodyHalfTop = basket.width * 0.39;
+
+  return {
+    rimY,
+    leftRim: { x: basket.x - halfOuterRim, y: rimY, r: 9 },
+    rightRim: { x: basket.x + halfOuterRim, y: rimY, r: 9 },
+    innerMouthHalf,
+    bodyTop,
+    bodyBottom,
+    bodyLeft: basket.x - bodyHalfTop,
+    bodyRight: basket.x + bodyHalfTop,
+  };
+}
+
+/**
+ * Resolves a circle-vs-circle bounce against a basket rim point.
+ */
+function collideCirclePoint(body, pt, restitution) {
+  const dx = body.x - pt.x;
+  const dy = body.y - pt.y;
+  const dist = Math.hypot(dx, dy);
+  const minDist = body.radius + pt.r;
+
+  if (dist >= minDist || dist < 0.0001) return null;
+
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const overlap = minDist - dist;
+
+  body.x += nx * overlap;
+  body.y += ny * overlap;
+
+  const relVn = body.vx * nx + body.vy * ny;
+  if (relVn < 0) {
+    const impactSpeed = Math.abs(relVn);
+    body.vx -= (1 + restitution) * relVn * nx;
+    body.vy -= (1 + restitution) * relVn * ny;
+    body.angularVel = clamp(body.vx * PHYSICS.LAUNCH_SPIN_FACTOR, -9, 9);
+    return { hit: true, impactSpeed, nx, ny };
+  }
+
+  return null;
+}
+
+/**
+ * Checks a flying fruit against a basket for:
+ * 1. Clean mouth entry (catch)
+ * 2. Rim lip deflection (rim bounce)
+ * 3. Outer side wall deflection (side bounce)
+ */
+export function resolveBasketCollision(body, basket, config = PHYSICS) {
+  const geom = getBasketGeometry(basket);
+
+  // 1. Check mouth crossing from above (downward flight inside inner opening)
+  const insideMouthX = Math.abs(body.x - basket.x) <= geom.innerMouthHalf;
+  const crossedMouthY =
+    body.vy > 0 && body.prevY <= geom.rimY + 14 && body.y >= geom.rimY - 6;
+
+  if (insideMouthX && crossedMouthY) {
+    return { type: 'mouth', basket, mouthY: geom.rimY, impactSpeed: Math.hypot(body.vx, body.vy) };
+  }
+
+  // 2. Check left and right rim bumpers
+  const rimHits = [geom.leftRim, geom.rightRim];
+  for (const rim of rimHits) {
+    const res = collideCirclePoint(body, rim, config.RIM_RESTITUTION);
+    if (res?.hit) {
+      return { type: 'rim', basket, impactSpeed: res.impactSpeed, x: rim.x, y: rim.y };
+    }
+  }
+
+  // 3. Check outer basket side walls so low horizontal shots deflect off the weave
+  if (body.y + body.radius * 0.4 > geom.bodyTop && body.y - body.radius * 0.4 < geom.bodyBottom) {
+    const distLeft = Math.abs(body.x - geom.bodyLeft);
+    const distRight = Math.abs(body.x - geom.bodyRight);
+
+    if (body.prevX <= geom.bodyLeft && body.x + body.radius > geom.bodyLeft && body.vx > 0) {
+      body.x = geom.bodyLeft - body.radius;
+      const impactSpeed = Math.abs(body.vx);
+      body.vx = -impactSpeed * config.SIDE_RESTITUTION;
+      return { type: 'side', basket, impactSpeed, x: geom.bodyLeft, y: body.y };
+    }
+
+    if (body.prevX >= geom.bodyRight && body.x - body.radius < geom.bodyRight && body.vx < 0) {
+      body.x = geom.bodyRight + body.radius;
+      const impactSpeed = Math.abs(body.vx);
+      body.vx = impactSpeed * config.SIDE_RESTITUTION;
+      return { type: 'side', basket, impactSpeed, x: geom.bodyRight, y: body.y };
+    }
+
+    // Fallback separation if fruit drifted into the lower body
+    if (body.x > geom.bodyLeft && body.x < geom.bodyRight && body.y > geom.bodyTop + 14) {
+      if (distLeft < distRight) {
+        body.x = geom.bodyLeft - body.radius;
+        body.vx = -Math.max(120, Math.abs(body.vx) * config.SIDE_RESTITUTION);
+      } else {
+        body.x = geom.bodyRight + body.radius;
+        body.vx = Math.max(120, Math.abs(body.vx) * config.SIDE_RESTITUTION);
+      }
+      return { type: 'side', basket, impactSpeed: 180, x: body.x, y: body.y };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Step a single fruit body forward by `dt` seconds with natural gravity,
  * light air drag, realistic rotation, and boundary bounce physics.
  */
@@ -94,15 +211,12 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
   body.prevY = body.y;
   body.prevRotation = body.rotation;
 
-  // Apply gravity and subtle air drag (semi-implicit Euler)
   const dragFactor = Math.max(0, 1 - config.AIR_DRAG * dt);
   body.vx *= dragFactor;
   body.vy = body.vy * dragFactor + config.GRAVITY * dt;
 
   body.x += body.vx * dt;
   body.y += body.vy * dt;
-
-  // Keep fruit rotation coupled naturally to motion
   body.rotation += body.angularVel * dt;
 
   const r = body.radius;
@@ -115,7 +229,6 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
   let surface = null;
   let impactSpeed = 0;
 
-  // Left boundary
   if (body.x < minX) {
     body.x = minX;
     impactSpeed = Math.abs(body.vx);
@@ -124,7 +237,6 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
     bounced = impactSpeed > 30;
     surface = 'left';
   } else if (body.x > maxX) {
-    // Right boundary
     body.x = maxX;
     impactSpeed = Math.abs(body.vx);
     body.vx = -impactSpeed * config.WALL_RESTITUTION;
@@ -133,7 +245,6 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
     surface = 'right';
   }
 
-  // Top ceiling boundary
   if (body.y < minY) {
     body.y = minY;
     impactSpeed = Math.max(impactSpeed, Math.abs(body.vy));
@@ -142,7 +253,6 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
     surface = 'top';
   }
 
-  // Ground / meadow boundary
   let onGround = false;
   if (body.y >= maxY) {
     body.y = maxY;
@@ -164,7 +274,6 @@ export function stepFruitPhysics(body, dt, bounds = DEFAULT_BOUNDS, config = PHY
       }
     }
 
-    // Rolling angular velocity when touching the ground
     body.angularVel = body.vx / Math.max(12, r);
   }
 
@@ -188,10 +297,10 @@ export function predictTrajectory(startX, startY, vx, vy, radius, options = {}) 
   const {
     bounds = DEFAULT_BOUNDS,
     config = PHYSICS,
-    dotInterval = 0.055, // seconds between prediction dots
-    maxDots = 22,
+    dotInterval = 0.055,
+    maxDots = 24,
     maxBounces = 1,
-    maxTime = 1.6,
+    maxTime = 1.9,
   } = options;
 
   const sim = {

@@ -123,6 +123,9 @@ export class AudioManager {
       case 'start':
         this.playStart();
         break;
+      case 'win':
+        this.playWin();
+        break;
       case 'gameOver':
         this.playGameOver();
         break;
@@ -178,6 +181,13 @@ export class AudioManager {
     this.tone({ type: 'triangle', startFreq: 392, duration: 0.12, gain: 0.18, delay: 0 });
     this.tone({ type: 'triangle', startFreq: 523, duration: 0.12, gain: 0.18, delay: 0.08 });
     this.tone({ type: 'triangle', startFreq: 659, duration: 0.22, gain: 0.2, delay: 0.16 });
+  }
+
+  playWin() {
+    this.tone({ type: 'triangle', startFreq: 523, duration: 0.12, gain: 0.2, delay: 0 });
+    this.tone({ type: 'triangle', startFreq: 659, duration: 0.12, gain: 0.2, delay: 0.1 });
+    this.tone({ type: 'triangle', startFreq: 784, duration: 0.14, gain: 0.22, delay: 0.2 });
+    this.tone({ type: 'sine', startFreq: 1046, duration: 0.36, gain: 0.24, delay: 0.32 });
   }
 
   playGameOver() {

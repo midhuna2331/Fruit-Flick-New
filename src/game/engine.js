@@ -1,11 +1,13 @@
-import { AssetManager, FRUIT_DEFS, FRUIT_KEYS } from './assets.js';
+import { AssetManager, FRUIT_DEFS } from './assets.js';
 import { AudioManager } from './audio.js';
 import { InputManager } from './input.js';
+import { TUTORIAL_LEVEL, getShotFruit } from './levels.js';
 import {
   DEFAULT_BOUNDS,
   PHYSICS,
   computeLaunchVector,
   predictTrajectory,
+  resolveBasketCollision,
   stepFruitPhysics,
 } from './physics.js';
 import { Renderer } from './renderer.js';
@@ -16,20 +18,26 @@ import { clamp, randomRange } from '../utils/math.js';
 const MAX_DELTA_TIME = 0.05; // 50 ms clamp to guard against tab switches / stalls
 const MAX_SUB_STEPS = 5; // Prevent spiral of death on slow frames
 const FRUIT_MOTION_TRAIL_MAX = 18;
-const RESPAWN_AFTER_SETTLE = 0.95; // seconds before next fruit pops in
+const RESPAWN_AFTER_SETTLE = 0.85;
 const RESPAWN_AFTER_CAUGHT = 0.72;
+const END_DELAY_AFTER_WIN = 0.72;
+const END_DELAY_AFTER_MISS = 0.55;
 
 /**
- * Core Fruit Flick engine: coordinates responsive viewport scaling,
- * sprite & audio managers, drag-to-aim slingshot physics, parabolic
- * trajectory prediction, layered rendering, and a fixed-timestep loop.
+ * Core Fruit Flick engine running the Fruit Garden Tutorial:
+ * - Responsive viewport scaling, cartoon sprites & Web Audio SFX
+ * - Mouse/touch drag-to-aim slingshot with exact parabolic prediction
+ * - Stationary matching Apple & Orange baskets with rim/wall/mouth collisions
+ * - 10 shots, 60-second timer, scoring, bank bonuses, and win/lose conditions
  */
 export class GameEngine {
   constructor({
     canvas,
+    level = TUTORIAL_LEVEL,
     virtualWidth = DEFAULT_VIRTUAL_WIDTH,
     virtualHeight = DEFAULT_VIRTUAL_HEIGHT,
     onScoreChange,
+    onHudChange,
     onStateChange,
     onDebugChange,
     onMuteChange,
@@ -38,8 +46,10 @@ export class GameEngine {
     onRender,
   }) {
     this.canvas = canvas;
+    this.level = level;
     this.callbacks = {
       onScoreChange,
+      onHudChange,
       onStateChange,
       onDebugChange,
       onMuteChange,
@@ -56,8 +66,8 @@ export class GameEngine {
     };
 
     this.launchAnchor = {
-      x: 240,
-      y: this.bounds.ground - 134,
+      x: level.launchAnchor.x,
+      y: level.launchAnchor.y,
     };
 
     this.stateManager = new StateManager();
@@ -91,12 +101,17 @@ export class GameEngine {
       alpha: 0,
     };
 
-    // Active draggable & launchable fruit body
-    this.fruitIndex = 0;
-    this.fruit = this.createFruitBody(FRUIT_KEYS[0]);
+    // Tutorial entities
+    this.shotIndex = 0;
+    this.baskets = this.createBaskets();
+    this.fruit = this.createFruitBody(getShotFruit(this.level, 0));
     this.fruitMotionTrail = [];
+    this.particles = [];
+    this.popups = [];
+    this.pendingEnd = null; // { outcome, reason, timer }
+    this.lastReportedSecond = level.timeLimit;
 
-    // Drag / aiming state
+    // Aiming state
     this.aim = {
       active: false,
       dragAnchorX: this.launchAnchor.x,
@@ -113,19 +128,6 @@ export class GameEngine {
       dots: [],
     };
 
-    // Layered woven basket target positioned on the right meadow
-    this.basket = {
-      x: virtualWidth - 260,
-      y: this.bounds.ground - 52,
-      prevX: virtualWidth - 260,
-      prevY: this.bounds.ground - 52,
-      width: 224,
-      height: 130,
-      scaleX: 1,
-      scaleY: 1,
-    };
-
-    this.particles = [];
     this.loop = this.loop.bind(this);
     this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
     this.initialized = false;
@@ -135,8 +137,30 @@ export class GameEngine {
     return this.stateManager.data;
   }
 
+  get nextFruitKey() {
+    if (this.state.shotsLeft <= 1 && this.fruit.phase !== 'ready' && this.fruit.phase !== 'aiming') {
+      return null;
+    }
+    const nextIdx = this.shotIndex + 1;
+    if (nextIdx >= this.level.maxShots) return null;
+    return getShotFruit(this.level, nextIdx);
+  }
+
+  createBaskets() {
+    return this.level.baskets.map((def) => ({
+      ...def,
+      prevX: def.x,
+      prevY: def.y,
+      scaleX: 1,
+      scaleY: 1,
+      shakeTimer: 0,
+      shakeDir: 1,
+      highlight: 0,
+    }));
+  }
+
   createFruitBody(fruitKey) {
-    const def = FRUIT_DEFS[fruitKey] ?? FRUIT_DEFS.orange;
+    const def = FRUIT_DEFS[fruitKey] ?? FRUIT_DEFS.apple;
     return {
       fruitKey: def.key,
       radius: def.radius,
@@ -150,21 +174,95 @@ export class GameEngine {
       rotation: 0,
       prevRotation: 0,
       angularVel: 0,
-      scaleX: 0.25, // cute pop-in spawn scale
+      scaleX: 0.25,
       scaleY: 0.25,
       alpha: 1,
       bounces: 0,
+      wallBounces: 0,
       flightTime: 0,
       respawnTimer: 0,
-      caughtDepth: false,
+      caughtBasketId: null,
+      wrongBasketCooldown: 0,
     };
   }
 
-  spawnNextFruit(index = this.fruitIndex + 1) {
-    this.fruitIndex = index % FRUIT_KEYS.length;
-    this.fruit = this.createFruitBody(FRUIT_KEYS[this.fruitIndex]);
+  spawnPopup(text, x, y, color = '#fff9eb', scale = 1) {
+    this.popups.push({
+      text,
+      x,
+      y,
+      vy: -68,
+      color,
+      scale,
+      age: 0,
+      life: 1.05,
+    });
+  }
+
+  spawnParticles(x, y, color, secondaryColor, count = 12, speedMax = 300) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = (Math.PI * 2 * i) / count + randomRange(-0.28, 0.28);
+      const speed = randomRange(speedMax * 0.3, speedMax);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - randomRange(30, 120),
+        radius: randomRange(5, 11),
+        color: i % 2 === 0 ? color : secondaryColor,
+        age: 0,
+        life: randomRange(0.28, 0.58),
+      });
+    }
+  }
+
+  spawnNextFruitOrFinish() {
+    if (this.pendingEnd) return;
+
+    if (this.state.matches >= this.state.targetMatches) {
+      this.scheduleFinish('win', 'target', 0.12);
+      return;
+    }
+
+    if (this.state.shotsLeft <= 0) {
+      this.scheduleFinish('lose', 'shots', 0.05);
+      return;
+    }
+
+    this.shotIndex += 1;
+    const nextKey = getShotFruit(this.level, this.shotIndex);
+    this.fruit = this.createFruitBody(nextKey);
     this.fruitMotionTrail.length = 0;
     this.clearAim();
+    this.notifyHud();
+  }
+
+  scheduleFinish(outcome, reason, delay = END_DELAY_AFTER_WIN) {
+    if (this.pendingEnd) return;
+    this.clearAim();
+    this.pendingEnd = { outcome, reason, timer: delay };
+  }
+
+  finalizeRound(outcome, reason) {
+    this.pendingEnd = null;
+    this.clearAim();
+
+    if (outcome === 'win') {
+      const timeBonus = Math.max(0, Math.ceil(this.state.timeLeft)) * this.level.timeBonusPerSecond;
+      const shotBonus = this.state.shotsLeft * this.level.shotBonusPerLeft;
+      const totalBonus = timeBonus + shotBonus;
+      this.state.bonusScore = totalBonus;
+      this.stateManager.addScore(totalBonus);
+      this.stateManager.setOutcome('win', reason);
+      this.audio.play('win');
+    } else {
+      this.state.bonusScore = 0;
+      this.stateManager.setOutcome('lose', reason);
+      this.audio.play('gameOver');
+    }
+
+    this.notifyHud();
+    this.stateManager.transition(GameState.GAME_OVER);
   }
 
   clearAim() {
@@ -194,7 +292,7 @@ export class GameEngine {
     this.input.attach();
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    this.notifyScore();
+    this.notifyHud();
     this.callbacks.onStateChange?.(this.state.status, null, this.state);
     this.callbacks.onDebugChange?.(this.debug.enabled);
     this.callbacks.onMuteChange?.(this.audio.muted);
@@ -230,52 +328,31 @@ export class GameEngine {
   }
 
   resetRunEntities() {
-    this.fruitIndex = 0;
-    this.fruit = this.createFruitBody(FRUIT_KEYS[0]);
+    this.shotIndex = 0;
+    this.baskets = this.createBaskets();
+    this.fruit = this.createFruitBody(getShotFruit(this.level, 0));
     this.fruitMotionTrail.length = 0;
-    this.clearAim();
-
-    this.basket.x = this.viewport.virtualWidth - 260;
-    this.basket.prevX = this.basket.x;
-    this.basket.y = this.bounds.ground - 52;
-    this.basket.prevY = this.basket.y;
-    this.basket.scaleX = 1;
-    this.basket.scaleY = 1;
-
     this.particles.length = 0;
-  }
-
-  spawnParticles(x, y, color, secondaryColor, count = 10, speedMax = 300) {
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count + randomRange(-0.28, 0.28);
-      const speed = randomRange(speedMax * 0.3, speedMax);
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - randomRange(30, 110),
-        radius: randomRange(5, 11),
-        color: i % 2 === 0 ? color : secondaryColor,
-        age: 0,
-        life: randomRange(0.28, 0.56),
-      });
-    }
+    this.popups.length = 0;
+    this.pendingEnd = null;
+    this.lastReportedSecond = this.level.timeLimit;
+    this.clearAim();
   }
 
   start() {
     this.audio.play('start');
-    this.stateManager.resetRun();
+    this.stateManager.resetRun(this.level);
     this.resetRunEntities();
     this.input.reset();
     this.accumulator = 0;
     this.lastTimestamp = performance.now();
 
     if (this.stateManager.is(GameState.PLAYING)) {
-      this.notifyScore();
+      this.notifyHud();
       this.callbacks.onStateChange?.(GameState.PLAYING, GameState.PLAYING, this.state);
     } else {
       this.stateManager.transition(GameState.PLAYING);
-      this.notifyScore();
+      this.notifyHud();
     }
   }
 
@@ -306,19 +383,13 @@ export class GameEngine {
     }
   }
 
-  gameOver() {
-    if (this.stateManager.transition(GameState.GAME_OVER)) {
-      this.audio.play('gameOver');
-    }
-  }
-
   returnToMenu() {
     this.audio.play('button');
-    this.stateManager.resetRun();
+    this.stateManager.resetRun(this.level);
     this.resetRunEntities();
     this.input.reset();
     this.stateManager.transition(GameState.MENU);
-    this.notifyScore();
+    this.notifyHud();
   }
 
   toggleDebug() {
@@ -336,13 +407,9 @@ export class GameEngine {
     this.callbacks.onMuteChange?.(muted);
   }
 
-  addScore(points) {
-    this.stateManager.addScore(points);
-    this.notifyScore();
-  }
-
-  notifyScore() {
+  notifyHud() {
     this.callbacks.onScoreChange?.(this.state.score, this.state.bestScore);
+    this.callbacks.onHudChange?.({ ...this.state });
   }
 
   handleVisibilityChange() {
@@ -368,7 +435,6 @@ export class GameEngine {
       return;
     }
 
-    // Escape cancels an active drag first before pausing
     if (code === 'Escape' && this.aim.active) {
       this.input.cancelActiveDrag();
       return;
@@ -396,25 +462,25 @@ export class GameEngine {
         this.resume();
       } else if (
         this.stateManager.is(GameState.PLAYING) &&
-        (this.fruit.phase === 'flying' || this.fruit.phase === 'settled' || this.fruit.phase === 'caught')
+        !this.pendingEnd &&
+        (this.fruit.phase === 'settled' || this.fruit.phase === 'caught')
       ) {
-        this.spawnNextFruit();
+        this.spawnNextFruitOrFinish();
       }
     }
   }
 
   handleDragStart(pointer) {
-    if (!this.stateManager.is(GameState.PLAYING)) return false;
+    if (!this.stateManager.is(GameState.PLAYING) || this.pendingEnd) return false;
 
-    // Allow players to quickly reload by dragging again after a fruit has settled
     if (this.fruit.phase === 'settled' || this.fruit.phase === 'caught') {
-      this.spawnNextFruit();
+      this.spawnNextFruitOrFinish();
     }
 
-    if (this.fruit.phase !== 'ready') return false;
+    if (this.fruit.phase !== 'ready' || this.state.shotsLeft <= 0) return false;
 
     const nearFruit =
-      Math.hypot(pointer.x - this.fruit.x, pointer.y - this.fruit.y) <= this.fruit.radius * 2.4;
+      Math.hypot(pointer.x - this.fruit.x, pointer.y - this.fruit.y) <= this.fruit.radius * 2.5;
 
     this.aim.active = true;
     this.aim.dragAnchorX = nearFruit ? this.launchAnchor.x : pointer.x;
@@ -455,8 +521,7 @@ export class GameEngine {
     this.aim.angleDeg = launch.angleDeg;
     this.aim.valid = launch.valid;
 
-    // Keep fruit physically pulled back from the wooden launch pedestal
-    const visualPull = 0.58;
+    const visualPull = 0.56;
     this.fruit.prevX = this.fruit.x;
     this.fruit.prevY = this.fruit.y;
     this.fruit.x = clamp(
@@ -470,11 +535,9 @@ export class GameEngine {
       this.bounds.ground - this.fruit.radius
     );
 
-    // Subtle rotation follows pullback angle
     this.fruit.prevRotation = this.fruit.rotation;
     this.fruit.rotation = launch.valid ? launch.angle * 0.25 : 0;
 
-    // Recompute dotted parabolic trajectory from exact launch release point
     if (launch.valid) {
       this.aim.dots = predictTrajectory(
         this.fruit.x,
@@ -488,7 +551,7 @@ export class GameEngine {
           dotInterval: 0.055,
           maxDots: 24,
           maxBounces: 1,
-          maxTime: 1.85,
+          maxTime: 1.9,
         }
       );
     } else {
@@ -505,6 +568,11 @@ export class GameEngine {
       return;
     }
 
+    if (!this.stateManager.consumeShot()) {
+      this.handleDragCancel();
+      return;
+    }
+
     const vx = this.aim.vx;
     const vy = this.aim.vy;
     const power = this.aim.power;
@@ -517,10 +585,11 @@ export class GameEngine {
     f.prevY = f.y;
     f.angularVel = clamp(vx * PHYSICS.LAUNCH_SPIN_FACTOR, -8.5, 8.5);
     f.bounces = 0;
+    f.wallBounces = 0;
     f.flightTime = 0;
-    f.caughtDepth = false;
+    f.caughtBasketId = null;
+    f.wrongBasketCooldown = 0;
 
-    // Launch stretch impulse along flight feel
     f.scaleX = 1 + power * 0.28;
     f.scaleY = 1 - power * 0.2;
 
@@ -528,6 +597,7 @@ export class GameEngine {
     this.spawnParticles(f.x, f.y, '#fef3c7', '#fff9eb', 7, 170);
     this.audio.play('flick');
     this.clearAim();
+    this.notifyHud();
   }
 
   handleDragCancel() {
@@ -547,30 +617,81 @@ export class GameEngine {
     this.clearAim();
   }
 
-  checkBasketCatch(f) {
-    if (f.phase !== 'flying' || f.vy <= 0) return false;
+  handleBasketCollisions(f) {
+    if (f.phase !== 'flying') return false;
 
-    const b = this.basket;
-    const mouthY = b.y - b.height * 0.12;
-    const halfMouthW = b.width * 0.34;
-    const enteredHorizontally = Math.abs(f.x - b.x) <= halfMouthW;
-    const crossedMouth = f.prevY <= mouthY + 12 && f.y >= mouthY - 8;
+    for (const basket of this.baskets) {
+      const hit = resolveBasketCollision(f, basket, PHYSICS);
+      if (!hit) continue;
 
-    if (enteredHorizontally && crossedMouth) {
-      const def = FRUIT_DEFS[f.fruitKey];
-      f.phase = 'caught';
-      f.caughtDepth = true;
-      f.vx *= 0.2;
-      f.vy = Math.min(f.vy * 0.25, 120);
-      f.angularVel *= 0.3;
-      f.respawnTimer = RESPAWN_AFTER_CAUGHT;
+      if (hit.type === 'mouth') {
+        if (basket.fruitType === f.fruitKey) {
+          // Correct matching basket!
+          const def = FRUIT_DEFS[f.fruitKey];
+          const bankBonus = f.wallBounces > 0 ? this.level.bankBonusPoints : 0;
+          const pts = this.level.pointsPerMatch + bankBonus;
 
-      b.scaleX = 1.14;
-      b.scaleY = 0.88;
-      this.spawnParticles(f.x, mouthY, def.juiceColor, def.sparkleColor, 14, 320);
-      this.audio.play('catch');
-      this.addScore(def.points);
-      return true;
+          f.phase = 'caught';
+          f.caughtBasketId = basket.id;
+          f.vx *= 0.16;
+          f.vy = Math.min(f.vy * 0.22, 110);
+          f.angularVel *= 0.28;
+          f.respawnTimer = RESPAWN_AFTER_CAUGHT;
+
+          basket.scaleX = 1.15;
+          basket.scaleY = 0.87;
+
+          this.stateManager.recordMatch(pts);
+          this.spawnParticles(f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 340);
+          this.spawnPopup(
+            bankBonus > 0 ? `+${pts} BANK!` : `+${pts} MATCH!`,
+            basket.x,
+            basket.y - 78,
+            bankBonus > 0 ? '#fde047' : '#86efac',
+            bankBonus > 0 ? 1.18 : 1.05
+          );
+          this.audio.play('catch');
+          this.notifyHud();
+
+          if (this.state.matches >= this.state.targetMatches) {
+            this.scheduleFinish('win', 'target', END_DELAY_AFTER_WIN);
+          }
+          return true;
+        }
+
+        // Wrong basket: reject with a gentle comic bounce & helpful tutorial hint
+        if (f.wrongBasketCooldown <= 0) {
+          f.wrongBasketCooldown = 0.4;
+          f.y = hit.mouthY - f.radius * 0.4;
+          f.vy = -Math.max(260, Math.abs(f.vy) * 0.55);
+          f.vx = f.x < basket.x ? -180 : 180;
+          f.angularVel = f.vx * 0.01;
+          f.scaleX = 1.24;
+          f.scaleY = 0.78;
+          basket.shakeTimer = 0.32;
+          basket.shakeDir = f.vx >= 0 ? -1 : 1;
+
+          const needed = f.fruitKey === 'apple' ? 'APPLE BASKET!' : 'ORANGE BASKET!';
+          this.spawnPopup(`TRY ${needed}`, basket.x, basket.y - 82, '#fca5a5', 0.92);
+          this.spawnParticles(f.x, hit.mouthY, '#fca5a5', '#fff9eb', 8, 190);
+          this.audio.play('miss');
+        }
+        return false;
+      }
+
+      if (hit.type === 'rim' || hit.type === 'side') {
+        f.bounces += 1;
+        basket.scaleX = 1.06;
+        basket.scaleY = 0.95;
+        basket.shakeTimer = Math.max(basket.shakeTimer, 0.14);
+        const squash = clamp(hit.impactSpeed / 820, 0.08, 0.24);
+        f.scaleX = 1 - squash * 0.5;
+        f.scaleY = 1 + squash * 0.5;
+        this.audio.play('bounce');
+        if (hit.impactSpeed > 180) {
+          this.spawnParticles(hit.x, hit.y, '#fde68a', '#fff9eb', 5, 140);
+        }
+      }
     }
 
     return false;
@@ -625,19 +746,53 @@ export class GameEngine {
   fixedUpdate(step) {
     this.state.elapsed += step;
 
+    // 1. Handle delayed win/lose finish so animations finish cleanly
+    if (this.pendingEnd) {
+      this.pendingEnd.timer -= step;
+      if (this.pendingEnd.timer <= 0) {
+        this.finalizeRound(this.pendingEnd.outcome, this.pendingEnd.reason);
+        return;
+      }
+    } else {
+      // 2. Tick down 60-second round timer while round is active
+      this.state.timeLeft = Math.max(0, this.state.timeLeft - step);
+      const displaySecond = Math.ceil(this.state.timeLeft);
+      if (displaySecond !== this.lastReportedSecond) {
+        this.lastReportedSecond = displaySecond;
+        this.notifyHud();
+      }
+
+      if (this.state.timeLeft <= 0 && this.state.matches < this.state.targetMatches) {
+        this.scheduleFinish('lose', 'time', 0.08);
+      }
+    }
+
     const f = this.fruit;
-    const b = this.basket;
     const relax = Math.min(1, step * 11);
 
-    // Basket spring recovery
-    b.prevX = b.x;
-    b.prevY = b.y;
-    b.scaleX += (1 - b.scaleX) * relax;
-    b.scaleY += (1 - b.scaleY) * relax;
+    // 3. Update stationary baskets (spring recovery, shake, target highlight)
+    for (const b of this.baskets) {
+      b.prevX = b.x;
+      b.prevY = b.y;
+      b.scaleX += (1 - b.scaleX) * relax;
+      b.scaleY += (1 - b.scaleY) * relax;
+      if (b.shakeTimer > 0) {
+        b.shakeTimer = Math.max(0, b.shakeTimer - step);
+      }
+      const shouldHighlight =
+        !this.pendingEnd &&
+        (f.phase === 'ready' || f.phase === 'aiming' || f.phase === 'flying') &&
+        b.fruitType === f.fruitKey;
+      const targetHl = shouldHighlight ? 1 : 0;
+      b.highlight += (targetHl - b.highlight) * Math.min(1, step * 7);
+    }
 
-    // Smooth squash/stretch relaxation back toward (1, 1)
+    // 4. Update active fruit
     f.scaleX += (1 - f.scaleX) * relax;
     f.scaleY += (1 - f.scaleY) * relax;
+    if (f.wrongBasketCooldown > 0) {
+      f.wrongBasketCooldown = Math.max(0, f.wrongBasketCooldown - step);
+    }
 
     if (f.phase === 'ready') {
       f.prevX = f.x;
@@ -654,7 +809,6 @@ export class GameEngine {
       f.flightTime += step;
       const result = stepFruitPhysics(f, step, this.bounds, PHYSICS);
 
-      // Record light motion trail during flight
       this.fruitMotionTrail.push({ x: f.x, y: f.y, age: 0, life: 0.28 });
       if (this.fruitMotionTrail.length > FRUIT_MOTION_TRAIL_MAX) {
         this.fruitMotionTrail.shift();
@@ -662,6 +816,9 @@ export class GameEngine {
 
       if (result.bounced) {
         f.bounces += 1;
+        if (result.surface === 'left' || result.surface === 'right' || result.surface === 'top') {
+          f.wallBounces += 1;
+        }
         const squash = clamp(result.impactSpeed / 900, 0.08, 0.3);
         if (result.surface === 'left' || result.surface === 'right') {
           f.scaleX = 1 - squash;
@@ -676,37 +833,37 @@ export class GameEngine {
         }
       }
 
-      const caught = this.checkBasketCatch(f);
+      const caught = this.handleBasketCollisions(f);
 
-      if (!caught && (result.settled || f.flightTime > 5.5)) {
+      if (!caught && (result.settled || f.flightTime > 5.0)) {
         f.phase = 'settled';
-        f.respawnTimer = RESPAWN_AFTER_SETTLE;
+        f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
       }
     } else if (f.phase === 'caught') {
-      // Drop snugly inside the woven basket cavity behind the front rim
+      const targetBasket = this.baskets.find((b) => b.id === f.caughtBasketId) ?? this.baskets[0];
       f.prevX = f.x;
       f.prevY = f.y;
       f.prevRotation = f.rotation;
       f.x += f.vx * step;
-      f.y = Math.min(b.y + 8, f.y + f.vy * step);
+      f.y = Math.min(targetBasket.y + 8, f.y + f.vy * step);
       f.vy = Math.min(f.vy + PHYSICS.GRAVITY * 0.45 * step, 140);
       f.rotation += f.angularVel * step;
       f.respawnTimer -= step;
-      if (f.respawnTimer <= 0) {
-        this.spawnNextFruit();
+      if (f.respawnTimer <= 0 && !this.pendingEnd) {
+        this.spawnNextFruitOrFinish();
       }
     } else if (f.phase === 'settled') {
       stepFruitPhysics(f, step, this.bounds, PHYSICS);
       f.respawnTimer -= step;
-      if (f.respawnTimer <= 0.28) {
+      if (f.respawnTimer <= 0.28 && this.state.shotsLeft > 0) {
         f.alpha = clamp(f.respawnTimer / 0.28, 0, 1);
       }
-      if (f.respawnTimer <= 0) {
-        this.spawnNextFruit();
+      if (f.respawnTimer <= 0 && !this.pendingEnd) {
+        this.spawnNextFruitOrFinish();
       }
     }
 
-    // Age flight motion trail
+    // 5. Age motion trail
     for (let i = this.fruitMotionTrail.length - 1; i >= 0; i -= 1) {
       this.fruitMotionTrail[i].age += step;
       if (this.fruitMotionTrail[i].age >= this.fruitMotionTrail[i].life) {
@@ -714,7 +871,7 @@ export class GameEngine {
       }
     }
 
-    // Update juice/dust particles
+    // 6. Update particles
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
       p.age += step;
@@ -727,6 +884,18 @@ export class GameEngine {
       p.vy += 460 * step;
     }
 
+    // 7. Update floating feedback popups
+    for (let i = this.popups.length - 1; i >= 0; i -= 1) {
+      const pop = this.popups[i];
+      pop.age += step;
+      if (pop.age >= pop.life) {
+        this.popups.splice(i, 1);
+        continue;
+      }
+      pop.y += pop.vy * step;
+      pop.vy *= Math.exp(-2.8 * step);
+    }
+
     this.callbacks.onFixedUpdate?.(step, this.state, this.input);
   }
 
@@ -735,12 +904,14 @@ export class GameEngine {
       state: this.state,
       input: this.input,
       fruit: this.fruit,
+      nextFruitKey: this.nextFruitKey,
       fruitMotionTrail: this.fruitMotionTrail,
       launchAnchor: this.launchAnchor,
       aim: this.aim,
       bounds: this.bounds,
-      basket: this.basket,
+      baskets: this.baskets,
       particles: this.particles,
+      popups: this.popups,
       debug: this.debug,
       alpha: this.debug.alpha,
       onCustomRender: this.callbacks.onRender,

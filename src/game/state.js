@@ -1,3 +1,5 @@
+import { TUTORIAL_LEVEL } from './levels.js';
+
 export const STORAGE_KEY_BEST_SCORE = 'fruit-flick:best-score';
 
 export const GameState = Object.freeze({
@@ -31,12 +33,23 @@ export function saveBestScore(bestScore) {
   }
 }
 
-export function createInitialState() {
+export function createInitialState(level = TUTORIAL_LEVEL) {
   return {
     status: GameState.MENU,
+    levelId: level.id,
+    levelName: level.name,
     score: 0,
+    bonusScore: 0,
     bestScore: loadBestScore(),
-    lives: 3,
+    matches: 0,
+    targetMatches: level.targetMatches,
+    shotsUsed: 0,
+    maxShots: level.maxShots,
+    shotsLeft: level.maxShots,
+    timeLimit: level.timeLimit,
+    timeLeft: level.timeLimit,
+    outcome: null, // 'win' | 'lose' | null
+    endReason: null, // 'target' | 'shots' | 'time' | null
     elapsed: 0,
     frameCount: 0,
     lastTransitionAt: performance.now(),
@@ -44,7 +57,7 @@ export function createInitialState() {
 }
 
 /**
- * Manages valid game state transitions and persistent run metrics.
+ * Manages valid game state transitions, round metrics, and persistent best score.
  */
 export class StateManager {
   constructor(initialState = createInitialState()) {
@@ -82,11 +95,29 @@ export class StateManager {
     return true;
   }
 
-  resetRun() {
+  resetRun(level = TUTORIAL_LEVEL) {
+    this.data.levelId = level.id;
+    this.data.levelName = level.name;
     this.data.score = 0;
-    this.data.lives = 3;
+    this.data.bonusScore = 0;
+    this.data.matches = 0;
+    this.data.targetMatches = level.targetMatches;
+    this.data.shotsUsed = 0;
+    this.data.maxShots = level.maxShots;
+    this.data.shotsLeft = level.maxShots;
+    this.data.timeLimit = level.timeLimit;
+    this.data.timeLeft = level.timeLimit;
+    this.data.outcome = null;
+    this.data.endReason = null;
     this.data.elapsed = 0;
     this.data.frameCount = 0;
+  }
+
+  consumeShot() {
+    if (this.data.shotsLeft <= 0) return false;
+    this.data.shotsUsed += 1;
+    this.data.shotsLeft = Math.max(0, this.data.maxShots - this.data.shotsUsed);
+    return true;
   }
 
   addScore(points) {
@@ -97,6 +128,16 @@ export class StateManager {
       this.data.bestScore = next;
       saveBestScore(next);
     }
+  }
+
+  recordMatch(points) {
+    this.data.matches += 1;
+    this.addScore(points);
+  }
+
+  setOutcome(outcome, endReason) {
+    this.data.outcome = outcome;
+    this.data.endReason = endReason;
   }
 
   onChange(listener) {

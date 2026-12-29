@@ -3,9 +3,6 @@ import { PHYSICS } from './physics.js';
 import { GameState } from './state.js';
 import { clamp } from '../utils/math.js';
 
-/**
- * Returns a warm cartoon power tint shifting from fresh green -> golden -> fiery orange.
- */
 function getPowerColor(power) {
   if (power < 0.45) return '#4ade80';
   if (power < 0.78) return '#facc15';
@@ -13,13 +10,13 @@ function getPowerColor(power) {
 }
 
 /**
- * Layered Canvas 2D cartoon renderer:
- * 1. Full-bleed orchard background sprite
- * 2. Launch pedestal & ground contact shadows (height-responsive)
+ * Layered Canvas 2D cartoon renderer for the Fruit Garden Tutorial:
+ * 1. Full-bleed sunlit orchard background
+ * 2. Wooden slingshot pedestal & next-fruit preview
  * 3. Dotted parabolic aiming prediction & slingshot tension bands
- * 4. Layered woven basket (back layer → caught fruit → front rim)
- * 5. Active fruit sprite with motion trail, squash/stretch & rotation
- * 6. Juice/dust particles & optional debug telemetry HUD
+ * 4. Matching stationary Apple & Orange baskets with fruit emblem badges
+ * 5. Active fruit sprite with dynamic contact shadow & motion trail
+ * 6. Particles, floating score/hint popups & optional debug HUD
  */
 export class Renderer {
   constructor(viewport, assets) {
@@ -56,12 +53,14 @@ export class Renderer {
       state,
       input,
       fruit,
+      nextFruitKey,
       fruitMotionTrail,
       launchAnchor,
       aim,
       bounds,
-      basket,
+      baskets,
       particles,
+      popups,
       debug,
       alpha,
       onCustomRender,
@@ -92,48 +91,55 @@ export class Renderer {
       this.renderMenuShowcase(ctx, state.elapsed || performance.now() / 1000);
     }
 
-    // Wooden launch perch / pedestal on the left
+    // Slingshot pedestal & next-shot preview
     if (state.status !== GameState.MENU) {
       this.renderLaunchPad(ctx, launchAnchor, bounds, fruit);
+      if (nextFruitKey) {
+        this.renderNextFruitBadge(ctx, launchAnchor, nextFruitKey);
+      }
     }
 
-    // Height-responsive contact shadow under the fruit on the meadow floor
-    if (state.status !== GameState.MENU && !fruit.caughtDepth) {
+    // Dynamic contact shadow under un-caught fruit
+    if (state.status !== GameState.MENU && !fruit.caughtBasketId) {
       this.renderFruitShadow(ctx, fruit, bounds, alpha);
     }
 
-    // Dotted parabolic aiming prediction (behind slingshot & fruit)
+    // Dotted parabolic aiming arc
     if (state.status === GameState.PLAYING && aim.active && aim.valid) {
       this.renderTrajectoryDots(ctx, aim);
     }
 
-    // Elastic slingshot back band while pulling
+    // Slingshot back band
     if (state.status === GameState.PLAYING && aim.active) {
       this.renderSlingshotBand(ctx, launchAnchor, fruit, aim, 'back', alpha);
     }
 
-    // Flight motion trail behind moving fruit
+    // Flight motion trail
     if (state.status !== GameState.MENU && fruitMotionTrail?.length > 1) {
       this.renderFruitMotionTrail(ctx, fruitMotionTrail, fruit.fruitKey);
     }
 
-    // Basket back layer (behind caught fruit)
-    this.renderBasketBack(ctx, basket, alpha);
+    // Stationary matching baskets (back layer first)
+    for (const basket of baskets) {
+      this.renderBasketBack(ctx, basket, alpha, state.status === GameState.PLAYING);
+    }
 
-    // If the fruit landed inside the basket, draw it tucked between back & front layers
-    if (state.status !== GameState.MENU && fruit.caughtDepth) {
+    // Caught fruit renders between basket back & front rim
+    if (state.status !== GameState.MENU && fruit.caughtBasketId) {
       this.renderFruitSprite(ctx, state, fruit, alpha);
     }
 
-    // Basket front rim & woven body
-    this.renderBasketFront(ctx, basket, alpha);
+    // Basket front layers with matching fruit emblem badges
+    for (const basket of baskets) {
+      this.renderBasketFront(ctx, basket, alpha, state.elapsed || performance.now() / 1000);
+    }
 
-    // Free fruit rendered in front of basket
-    if (state.status !== GameState.MENU && !fruit.caughtDepth) {
+    // Free fruit renders in front of baskets
+    if (state.status !== GameState.MENU && !fruit.caughtBasketId) {
       this.renderFruitSprite(ctx, state, fruit, alpha);
     }
 
-    // Elastic slingshot front band & power badge while aiming
+    // Slingshot front band & aim readout
     if (state.status === GameState.PLAYING && aim.active) {
       this.renderSlingshotBand(ctx, launchAnchor, fruit, aim, 'front', alpha);
       this.renderAimBadge(ctx, launchAnchor, aim);
@@ -143,12 +149,13 @@ export class Renderer {
       onCustomRender(ctx, { viewport, state, input, alpha, assets: this.assets });
     }
 
-    // Particles
+    // Particles & floating score/tutorial popups
     this.renderParticles(ctx, particles);
+    this.renderPopups(ctx, popups);
 
-    // Diegetic prompt while idle or ready
-    if (state.status === GameState.PLAYING && fruit.phase === 'ready') {
-      this.renderPlayHint(ctx, viewport, 'Drag back anywhere to aim & release to flick!');
+    // Subtle contextual tutorial hint at top center
+    if (state.status === GameState.PLAYING && fruit.phase === 'ready' && state.shotsUsed === 0) {
+      this.renderPlayHint(ctx, viewport, 'Drag back & aim for the matching basket!');
     }
 
     // 3. Optional debug telemetry HUD
@@ -180,13 +187,13 @@ export class Renderer {
 
     ctx.save();
 
-    // Soft ground shadow under the slingshot post
+    // Contact shadow
     ctx.fillStyle = 'rgba(20, 83, 45, 0.36)';
     ctx.beginPath();
     ctx.ellipse(anchor.x, groundY, 44, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Chunky wooden slingshot post
+    // Slingshot trunk
     ctx.fillStyle = '#9c5a27';
     ctx.strokeStyle = CARTOON_PALETTE.outline;
     ctx.lineWidth = 4.5;
@@ -196,7 +203,7 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Left fork arm
+    // Forks
     ctx.beginPath();
     ctx.moveTo(anchor.x - 10, postTopY + 26);
     ctx.lineTo(anchor.x - 28, postTopY - 22);
@@ -206,7 +213,6 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Right fork arm
     ctx.beginPath();
     ctx.moveTo(anchor.x + 10, postTopY + 26);
     ctx.lineTo(anchor.x + 28, postTopY - 22);
@@ -216,7 +222,7 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Subtle bark highlight
+    // Bark highlight
     ctx.strokeStyle = '#d48c38';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -224,16 +230,44 @@ export class Renderer {
     ctx.lineTo(anchor.x - 4, groundY - 12);
     ctx.stroke();
 
-    // Gentle pulsing grab ring when ready
+    // Ready grab ring
     if (fruit.phase === 'ready') {
       const pulse = (Math.sin(performance.now() * 0.005) + 1) * 0.5;
-      ctx.strokeStyle = `rgba(255, 249, 235, ${0.4 + pulse * 0.4})`;
+      ctx.strokeStyle = `rgba(255, 249, 235, ${0.42 + pulse * 0.38})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(anchor.x, anchor.y, fruit.radius + 12 + pulse * 8, 0, Math.PI * 2);
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  renderNextFruitBadge(ctx, anchor, nextFruitKey) {
+    const { image } = this.assets.getFruit(nextFruitKey);
+    if (!image) return;
+
+    const x = anchor.x - 94;
+    const y = anchor.y + 88;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 249, 235, 0.92)';
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 36, y - 40, 72, 74, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#7c4a21';
+    ctx.font = '800 11px "Trebuchet MS", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('NEXT', x, y - 24);
+
+    drawSprite(ctx, image, x, y + 6, {
+      width: 44,
+      height: 44,
+    });
     ctx.restore();
   }
 
@@ -245,7 +279,6 @@ export class Renderer {
     const bandColor = getPowerColor(aim.power);
 
     ctx.save();
-    // Outer espresso outline
     ctx.strokeStyle = CARTOON_PALETTE.outline;
     ctx.lineWidth = 11;
     ctx.beginPath();
@@ -253,7 +286,6 @@ export class Renderer {
     ctx.lineTo(fx, fy);
     ctx.stroke();
 
-    // Colored elastic band inside
     ctx.strokeStyle = bandColor;
     ctx.lineWidth = 5.5;
     ctx.beginPath();
@@ -355,20 +387,19 @@ export class Renderer {
   }
 
   renderMenuShowcase(ctx, time) {
-    const keys = ['apple', 'orange', 'watermelon', 'banana', 'strawberry', 'grape'];
+    const keys = ['apple', 'orange'];
     const cx = this.viewport.virtualWidth * 0.5;
-    const baseY = 532;
-    const spacing = 128;
+    const baseY = 515;
 
     keys.forEach((key, i) => {
       const { image } = this.assets.getFruit(key);
       if (!image) return;
-      const offset = (i - (keys.length - 1) * 0.5) * spacing;
-      const bob = Math.sin(time * 2.2 + i * 0.85) * 10;
-      const tilt = Math.sin(time * 1.4 + i * 1.1) * 0.08;
+      const offset = (i - 0.5) * 160;
+      const bob = Math.sin(time * 2.4 + i * 1.3) * 10;
+      const tilt = Math.sin(time * 1.5 + i * 1.1) * 0.08;
       drawSprite(ctx, image, cx + offset, baseY + bob, {
-        width: 82,
-        height: 82,
+        width: 90,
+        height: 90,
         rotation: tilt,
         shadow: true,
         shadowOffsetY: 8,
@@ -377,9 +408,13 @@ export class Renderer {
     });
   }
 
-  getBasketInterpolated(basket, alpha) {
+  getBasketTransform(basket, alpha) {
+    const shake =
+      basket.shakeTimer > 0
+        ? Math.sin(basket.shakeTimer * 48) * 7 * (basket.shakeTimer / 0.32) * basket.shakeDir
+        : 0;
     return {
-      x: basket.prevX + (basket.x - basket.prevX) * alpha,
+      x: basket.prevX + (basket.x - basket.prevX) * alpha + shake,
       y: basket.prevY + (basket.y - basket.prevY) * alpha,
       scaleX: basket.scaleX,
       scaleY: basket.scaleY,
@@ -388,15 +423,27 @@ export class Renderer {
     };
   }
 
-  renderBasketBack(ctx, basket, alpha) {
+  renderBasketBack(ctx, basket, alpha, showHighlight) {
     const img = this.assets?.get('basket:back');
     if (!img) return;
-    const b = this.getBasketInterpolated(basket, alpha);
+    const b = this.getBasketTransform(basket, alpha);
 
+    // Subtle soft glow behind matching basket so players immediately spot the right target
+    if (showHighlight && basket.highlight > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = basket.highlight * 0.38;
+      ctx.fillStyle = basket.accent;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 6, b.width * 0.6, b.height * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Grounded contact shadow
     ctx.save();
     ctx.fillStyle = 'rgba(20, 83, 45, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(b.x, b.y + b.height * 0.44, b.width * 0.41, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x, b.y + b.height * 0.44, b.width * 0.41, 13, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -408,10 +455,10 @@ export class Renderer {
     });
   }
 
-  renderBasketFront(ctx, basket, alpha) {
+  renderBasketFront(ctx, basket, alpha, time) {
     const img = this.assets?.get('basket:front');
     if (!img) return;
-    const b = this.getBasketInterpolated(basket, alpha);
+    const b = this.getBasketTransform(basket, alpha);
 
     drawSprite(ctx, img, b.x, b.y, {
       width: b.width,
@@ -422,6 +469,65 @@ export class Renderer {
       shadowBlur: 12,
       shadowOffsetY: 6,
     });
+
+    // Matching fruit emblem badge right on the front of the basket
+    const badgeY = b.y + 18;
+    const badgeR = 23;
+    const { image: fruitIcon } = this.assets.getFruit(basket.fruitType);
+
+    ctx.save();
+    ctx.fillStyle = basket.badgeBg;
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(b.x, badgeY, badgeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (fruitIcon) {
+      drawSprite(ctx, fruitIcon, b.x, badgeY, {
+        width: 34,
+        height: 34,
+      });
+    }
+
+    // Matching label pill beneath the basket
+    const labelY = b.y + b.height * 0.56;
+    ctx.font = '900 13px "Trebuchet MS", system-ui, sans-serif';
+    const textW = ctx.measureText(basket.label).width;
+    const pillW = Math.max(82, textW + 20);
+    const pillH = 22;
+    ctx.fillStyle = basket.accent;
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(b.x - pillW * 0.5, labelY - pillH * 0.5, pillW, pillH, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(basket.label, b.x, labelY + 1);
+
+    // Gentle bouncing target arrow above the currently matching basket
+    if (basket.highlight > 0.15) {
+      const bob = Math.sin(time * 5.2) * 7;
+      const ay = b.y - b.height * 0.66 + bob;
+      ctx.globalAlpha = basket.highlight;
+      ctx.fillStyle = basket.accent;
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 14, ay - 14);
+      ctx.lineTo(b.x + 14, ay - 14);
+      ctx.lineTo(b.x, ay + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   renderFruitSprite(ctx, state, fruit, alpha) {
@@ -441,7 +547,7 @@ export class Renderer {
         scaleY: fruit.scaleY,
         rotation: rot,
         alpha: dim,
-        shadow: !fruit.caughtDepth,
+        shadow: !fruit.caughtBasketId,
         shadowBlur: 12,
         shadowOffsetY: 6,
       });
@@ -483,12 +589,37 @@ export class Renderer {
     ctx.restore();
   }
 
+  renderPopups(ctx, popups) {
+    if (!popups || popups.length === 0) return;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < popups.length; i += 1) {
+      const pop = popups[i];
+      const t = 1 - pop.age / pop.life;
+      if (t <= 0) continue;
+
+      const punch = pop.age < 0.14 ? 0.75 + (pop.age / 0.14) * 0.4 : 1.05;
+      ctx.globalAlpha = Math.min(1, t * 1.4);
+      ctx.font = `900 ${Math.round(24 * pop.scale * punch)}px "Trebuchet MS", system-ui, sans-serif`;
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 6;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+
+    ctx.restore();
+  }
+
   renderPlayHint(ctx, viewport, label) {
     const x = viewport.virtualWidth * 0.5;
     const y = 38;
 
     ctx.save();
-    ctx.font = '800 20px "Trebuchet MS", system-ui, -apple-system, sans-serif';
+    ctx.font = '800 21px "Trebuchet MS", system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeStyle = CARTOON_PALETTE.outline;
@@ -502,18 +633,18 @@ export class Renderer {
   renderDebugHud(ctx, viewport, state, fruit, aim, input, debug) {
     const speed = Math.hypot(fruit.vx, fruit.vy);
     const lines = [
-      `State: ${state.status.toUpperCase()} | Phase: ${fruit.phase.toUpperCase()} | Sprites: ${this.assets.loadedCount}/${this.assets.totalCount}`,
+      `State: ${state.status.toUpperCase()} | Phase: ${fruit.phase.toUpperCase()} | Goal: ${state.matches}/${state.targetMatches}`,
+      `Shots: ${state.shotsLeft}/${state.maxShots} | Time: ${state.timeLeft.toFixed(1)}s | Score: ${state.score}`,
       `FPS: ${debug.fps.toFixed(0)} | rawDt: ${(debug.rawDt * 1000).toFixed(1)}ms | clamped: ${(debug.dt * 1000).toFixed(1)}ms`,
-      `Fruit: (${fruit.x.toFixed(0)}, ${fruit.y.toFixed(0)}) | v=(${fruit.vx.toFixed(0)}, ${fruit.vy.toFixed(0)}) | spd=${speed.toFixed(0)}`,
-      `Aim: ${aim.active ? `${Math.round(aim.power * 100)}% @ ${-aim.angleDeg}° (${aim.dots.length} dots)` : 'idle'} | g=${PHYSICS.GRAVITY}`,
-      `Viewport: ${viewport.viewWidth}x${viewport.viewHeight} (${viewport.orientation}) | DPR: ${viewport.dpr.toFixed(2)} | Scale: ${viewport.scale.toFixed(3)}`,
-      `Pointer: (${input.pointer.x.toFixed(0)}, ${input.pointer.y.toFixed(0)}) | Bounces: ${fruit.bounces}`,
+      `Fruit: ${fruit.fruitKey} (${fruit.x.toFixed(0)}, ${fruit.y.toFixed(0)}) | spd=${speed.toFixed(0)} | wallB=${fruit.wallBounces}`,
+      `Aim: ${aim.active ? `${Math.round(aim.power * 100)}% @ ${-aim.angleDeg}°` : 'idle'} | g=${PHYSICS.GRAVITY}`,
+      `Viewport: ${viewport.viewWidth}x${viewport.viewHeight} | DPR: ${viewport.dpr.toFixed(2)} | Ptr: (${input.pointer.x.toFixed(0)}, ${input.pointer.y.toFixed(0)})`,
     ];
 
     const padX = 12;
     const padY = 10;
     const lineHeight = 16;
-    const boxWidth = 432;
+    const boxWidth = 442;
     const boxHeight = padY * 2 + lines.length * lineHeight;
     const x = 12;
     const y = 12;
