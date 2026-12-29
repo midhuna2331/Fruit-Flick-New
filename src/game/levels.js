@@ -113,11 +113,14 @@ export const FACTORY_LEVEL = Object.freeze({
       width: 176,
       height: 104,
       motion: {
+        mode: 'linear',
         axis: 'x',
         min: 585,
         max: 955,
-        speed: 1.05, // rad / sec sinusoidal cycle
-        phase: 0,
+        speedPx: 145, // configurable horizontal px/s
+        direction: 1, // starts moving right
+        edgeEase: 44, // smooth turnaround zone near boundaries
+        minEdgeFactor: 0.25,
       },
     },
     {
@@ -131,11 +134,14 @@ export const FACTORY_LEVEL = Object.freeze({
       width: 176,
       height: 104,
       motion: {
+        mode: 'linear',
         axis: 'x',
         min: 545,
         max: 945,
-        speed: 1.28,
-        phase: Math.PI, // counter-moving relative to upper rail
+        speedPx: 185, // faster counter-moving lower conveyor
+        direction: -1, // starts moving left
+        edgeEase: 48,
+        minEdgeFactor: 0.25,
       },
     },
     {
@@ -149,11 +155,14 @@ export const FACTORY_LEVEL = Object.freeze({
       width: 168,
       height: 100,
       motion: {
+        mode: 'linear',
         axis: 'y',
         min: 255,
         max: 540,
-        speed: 0.98,
-        phase: Math.PI * 0.5,
+        speedPx: 115,
+        direction: 1,
+        edgeEase: 36,
+        minEdgeFactor: 0.25,
       },
     },
   ],

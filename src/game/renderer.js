@@ -149,9 +149,10 @@ export class Renderer {
       this.renderBasketBack(ctx, basket, alpha, state.status === GameState.PLAYING, isFactory);
     }
 
-    // Caught fruit renders between basket back & front rim
+    // Caught fruit renders between basket back & front rim, locked to basket interpolation
     if (state.status !== GameState.MENU && fruit.caughtBasketId) {
-      this.renderFruitSprite(ctx, state, fruit, alpha);
+      const host = baskets.find((b) => b.id === fruit.caughtBasketId);
+      this.renderFruitSprite(ctx, state, fruit, alpha, host);
     }
 
     // Baskets front layer + matching badges + motion chevrons
@@ -188,7 +189,7 @@ export class Renderer {
     // 3. Optional debug telemetry HUD
     if (debug.enabled) {
       viewport.applyScreenTransform(ctx);
-      this.renderDebugHud(ctx, viewport, level, state, fruit, aim, input, debug);
+      this.renderDebugHud(ctx, viewport, level, state, fruit, baskets, aim, input, debug);
     }
   }
 
@@ -281,8 +282,9 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
 
-      // Animated scrolling rollers/ticks
-      const offset = ((time * basket.motion.speed * 26) % 36 + 36) % 36;
+      // Animated scrolling rollers/ticks following actual basket motion speed
+      const speedPx = basket.motion.speedPx ?? basket.motion.speed * 42;
+      const offset = ((time * speedPx * 0.45) % 36 + 36) % 36;
       ctx.fillStyle = '#94a3b8';
       for (let rx = startX + 20 + offset; rx < endX - 18; rx += 36) {
         ctx.beginPath();
@@ -814,9 +816,19 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderFruitSprite(ctx, state, fruit, alpha) {
-    const x = fruit.prevX + (fruit.x - fruit.prevX) * alpha;
-    const y = fruit.prevY + (fruit.y - fruit.prevY) * alpha;
+  renderFruitSprite(ctx, state, fruit, alpha, hostBasket = null) {
+    let x;
+    let y;
+    if (hostBasket) {
+      // Lock caught fruit directly to host basket interpolation so it rides with 0px jitter
+      const bx = hostBasket.prevX + (hostBasket.x - hostBasket.prevX) * alpha;
+      const by = hostBasket.prevY + (hostBasket.y - hostBasket.prevY) * alpha;
+      x = bx + (fruit.caughtOffsetX ?? 0);
+      y = by + (fruit.caughtOffsetY ?? 0);
+    } else {
+      x = fruit.prevX + (fruit.x - fruit.prevX) * alpha;
+      y = fruit.prevY + (fruit.y - fruit.prevY) * alpha;
+    }
     const rot = fruit.prevRotation + (fruit.rotation - fruit.prevRotation) * alpha;
     const size = fruit.radius * 2.5;
     const dim = (state.status === GameState.PLAYING ? 1 : 0.72) * fruit.alpha;
@@ -914,7 +926,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderDebugHud(ctx, viewport, level, state, fruit, aim, input, debug) {
+  renderDebugHud(ctx, viewport, level, state, fruit, baskets, aim, input, debug) {
     const speed = Math.hypot(fruit.vx, fruit.vy);
     const lines = [
       `Level: ${level.shortName} | Goal: ${state.matches}/${state.targetMatches} | Phase: ${fruit.phase.toUpperCase()}`,
@@ -924,6 +936,14 @@ export class Renderer {
       `Aim: ${aim.active ? `${Math.round(aim.power * 100)}% @ ${-aim.angleDeg}°` : 'idle'} | g=${PHYSICS.GRAVITY}`,
       `Viewport: ${viewport.viewWidth}x${viewport.viewHeight} | DPR: ${viewport.dpr.toFixed(2)} | Ptr: (${input.pointer.x.toFixed(0)}, ${input.pointer.y.toFixed(0)})`,
     ];
+
+    for (const b of baskets) {
+      if (!b.motion) continue;
+      const v = b.motion.axis === 'x' ? b.vx : b.vy;
+      lines.push(
+        `Basket ${b.label}: ${b.motion.axis}=${b[b.motion.axis].toFixed(0)} [${b.motion.min}..${b.motion.max}] v=${v.toFixed(0)}px/s`
+      );
+    }
 
     const padX = 12;
     const padY = 10;

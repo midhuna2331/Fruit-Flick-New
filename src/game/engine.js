@@ -13,6 +13,7 @@ import {
   computeLaunchVector,
   predictTrajectory,
   resolveBasketCollision,
+  stepBasketMotion,
   stepFruitPhysics,
 } from './physics.js';
 import { Renderer } from './renderer.js';
@@ -114,6 +115,7 @@ export class GameEngine {
     this.pendingEnd = null;
     this.lastReportedSecond = level.timeLimit;
     this.worldTime = 0;
+    this.basketSpeedMultiplier = 1;
 
     // Aiming state
     this.aim = {
@@ -189,6 +191,9 @@ export class GameEngine {
   createBaskets() {
     return this.level.baskets.map((def) => ({
       ...def,
+      motion: def.motion ? { ...def.motion } : null,
+      motionDir: def.motion?.direction >= 0 ? 1 : -1,
+      motionPhase: def.motion?.phase ?? 0,
       baseX: def.x,
       baseY: def.y,
       prevX: def.x,
@@ -203,30 +208,37 @@ export class GameEngine {
     }));
   }
 
+  /**
+   * Configure an individual moving basket's speed (px/s for linear mode, rad/s for sine)
+   * or pass a multiplier to `setBasketSpeedMultiplier()` to scale all moving baskets.
+   */
+  setBasketSpeed(basketId, speedPx) {
+    const basket = this.baskets.find((b) => b.id === basketId);
+    if (!basket?.motion) return false;
+    const clamped = Math.max(0, Number(speedPx) || 0);
+    if (basket.motion.mode === 'linear') {
+      basket.motion.speedPx = clamped;
+    } else {
+      basket.motion.speed = clamped;
+    }
+    return true;
+  }
+
+  setBasketBounds(basketId, min, max) {
+    const basket = this.baskets.find((b) => b.id === basketId);
+    if (!basket?.motion) return false;
+    basket.motion.min = Math.min(min, max);
+    basket.motion.max = Math.max(min, max);
+    return true;
+  }
+
+  setBasketSpeedMultiplier(multiplier) {
+    this.basketSpeedMultiplier = clamp(Number(multiplier) || 1, 0, 3);
+  }
+
   updateBasketMotion(step, time) {
     for (const b of this.baskets) {
-      b.prevX = b.x;
-      b.prevY = b.y;
-
-      if (b.motion) {
-        const { axis, min, max, speed, phase = 0 } = b.motion;
-        const mid = (min + max) * 0.5;
-        const amp = (max - min) * 0.5;
-        const pos = mid + Math.sin(time * speed + phase) * amp;
-
-        if (axis === 'x') {
-          b.vx = (pos - b.x) / Math.max(step, 1 / 120);
-          b.vy = 0;
-          b.x = pos;
-        } else if (axis === 'y') {
-          b.vy = (pos - b.y) / Math.max(step, 1 / 120);
-          b.vx = 0;
-          b.y = pos;
-        }
-      } else {
-        b.vx = 0;
-        b.vy = 0;
-      }
+      stepBasketMotion(b, step, time, this.basketSpeedMultiplier);
     }
   }
 
@@ -254,6 +266,7 @@ export class GameEngine {
       respawnTimer: 0,
       caughtBasketId: null,
       caughtOffsetX: 0,
+      caughtOffsetY: 0,
       wrongBasketCooldown: 0,
     };
   }
@@ -714,17 +727,18 @@ export class GameEngine {
 
           f.phase = 'caught';
           f.caughtBasketId = basket.id;
-          f.caughtOffsetX = clamp(f.x - basket.x, -basket.width * 0.22, basket.width * 0.22);
+          f.caughtOffsetX = hit.offsetX ?? clamp(f.x - basket.x, -basket.width * 0.22, basket.width * 0.22);
+          f.caughtOffsetY = Math.max(-basket.height * 0.14, f.y - basket.y);
           f.vx = basket.vx;
-          f.vy = Math.min(f.vy * 0.2, 100);
-          f.angularVel *= 0.25;
+          f.vy = Math.min(f.vy * 0.22, 120);
+          f.angularVel *= 0.22;
           f.respawnTimer = RESPAWN_AFTER_CAUGHT;
 
           basket.scaleX = 1.16;
           basket.scaleY = 0.86;
 
           this.stateManager.recordMatch(pts);
-          this.spawnParticles(f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
+          this.spawnParticles(hit.hitX ?? f.x, hit.mouthY, def.juiceColor, def.sparkleColor, 16, 350);
 
           const tag = bankBonus > 0 ? 'BANK!' : movingBonus > 0 ? 'NICE!' : 'MATCH!';
           this.spawnPopup(
@@ -927,17 +941,17 @@ export class GameEngine {
         f.respawnTimer = this.state.shotsLeft <= 0 ? END_DELAY_AFTER_MISS : RESPAWN_AFTER_SETTLE;
       }
     } else if (f.phase === 'caught') {
-      // Ride cleanly inside the moving basket cavity behind the front rim
+      // Deliver & ride smoothly inside the moving basket cavity with gentle centering
       const targetBasket = this.baskets.find((b) => b.id === f.caughtBasketId) ?? this.baskets[0];
       f.prevX = f.x;
       f.prevY = f.y;
       f.prevRotation = f.rotation;
-      f.x = targetBasket.x + f.caughtOffsetX;
-      f.y = Math.min(targetBasket.y + 8, f.y + f.vy * step);
-      if (targetBasket.motion?.axis === 'y') {
-        f.y = targetBasket.y + 2;
-      }
+      f.caughtOffsetX *= Math.exp(-6.5 * step);
+      f.caughtOffsetY = Math.min(10, (f.caughtOffsetY ?? -6) + f.vy * step);
       f.vy = Math.min(f.vy + PHYSICS.GRAVITY * 0.45 * step, 140);
+      f.x = targetBasket.x + f.caughtOffsetX;
+      f.y = targetBasket.y + f.caughtOffsetY;
+      f.vx = targetBasket.vx;
       f.rotation += f.angularVel * step;
       f.respawnTimer -= step;
       if (f.respawnTimer <= 0 && !this.pendingEnd) {

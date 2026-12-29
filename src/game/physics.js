@@ -12,7 +12,7 @@ export const PHYSICS = Object.freeze({
   MAX_DRAG_DISTANCE: 210, // virtual px for 100% power
   MIN_LAUNCH_DRAG: 18, // minimum pull to trigger a launch
   POWER_SCALE: 5.5, // maps drag px -> initial launch speed
-  MAX_LAUNCH_SPEED: 1140, // virtual px / s cap (easily reaches far basket)
+  MAX_LAUNCH_SPEED: 1140, // virtual px / s cap
   WALL_RESTITUTION: 0.64, // left / right / ceiling bounce
   FLOOR_RESTITUTION: 0.44, // grassy meadow bounce
   RIM_RESTITUTION: 0.56, // basket rim bounce
@@ -24,13 +24,13 @@ export const PHYSICS = Object.freeze({
 });
 
 /**
- * Default orchard playfield bounds in virtual 1280 x 720 coordinates.
+ * Default orchard/factory playfield bounds in virtual 1280 x 720 coordinates.
  */
 export const DEFAULT_BOUNDS = Object.freeze({
   left: 24,
   right: 1256,
   top: 24,
-  ground: 636, // meadow floor surface
+  ground: 636,
 });
 
 /**
@@ -88,32 +88,132 @@ export function computeLaunchVector(anchorX, anchorY, pointerX, pointerY, config
 }
 
 /**
- * Returns collision geometry for a stationary woven basket.
+ * Advances a moving basket smoothly along its configured axis and boundaries.
+ * Supports:
+ * - mode: 'linear' (configurable px/s speed with smooth boundary easing)
+ * - mode: 'sine' (harmonic oscillation using rad/s speed and phase)
+ * Respects `speedMultiplier` for runtime difficulty/speed tuning.
  */
-export function getBasketGeometry(basket) {
-  const rimY = basket.y - basket.height * 0.14;
+export function stepBasketMotion(basket, step, time = 0, speedMultiplier = 1) {
+  basket.prevX = basket.x;
+  basket.prevY = basket.y;
+
+  const motion = basket.motion;
+  if (!motion || step <= 0) {
+    basket.vx = 0;
+    basket.vy = 0;
+    return;
+  }
+
+  const axis = motion.axis === 'y' ? 'y' : 'x';
+  const min = Math.min(motion.min, motion.max);
+  const max = Math.max(motion.min, motion.max);
+  const span = max - min;
+
+  if (span <= 0.001) {
+    basket[axis] = min;
+    basket.vx = 0;
+    basket.vy = 0;
+    return;
+  }
+
+  if (motion.mode === 'linear') {
+    const baseSpeed = Math.max(0, (motion.speedPx ?? motion.speed ?? 120) * speedMultiplier);
+    const easeZone = Math.min(motion.edgeEase ?? 42, span * 0.35);
+    const minEdgeFactor = motion.minEdgeFactor ?? 0.28;
+
+    let dir = basket.motionDir ?? (motion.direction >= 0 ? 1 : -1);
+    const current = basket[axis];
+
+    // Smoothly ease speed down as basket approaches either boundary
+    const distToMin = Math.max(0, current - min);
+    const distToMax = Math.max(0, max - current);
+    const distAhead = dir > 0 ? distToMax : distToMin;
+
+    let easeFactor = 1;
+    if (easeZone > 0 && distAhead < easeZone) {
+      const t = clamp(distAhead / easeZone, 0, 1);
+      // Smoothstep easing curve so turnaround feels weighty and natural
+      const smooth = t * t * (3 - 2 * t);
+      easeFactor = minEdgeFactor + (1 - minEdgeFactor) * smooth;
+    }
+
+    let next = current + dir * baseSpeed * easeFactor * step;
+
+    if (next >= max) {
+      const overshoot = next - max;
+      next = Math.max(min, max - overshoot);
+      dir = -1;
+    } else if (next <= min) {
+      const overshoot = min - next;
+      next = Math.min(max, min + overshoot);
+      dir = 1;
+    }
+
+    basket.motionDir = dir;
+    const velocity = (next - current) / step;
+    basket[axis] = next;
+    if (axis === 'x') {
+      basket.vx = velocity;
+      basket.vy = 0;
+    } else {
+      basket.vy = velocity;
+      basket.vx = 0;
+    }
+    return;
+  }
+
+  // Default / harmonic sine motion
+  const angularSpeed = (motion.speed ?? 1) * speedMultiplier;
+  const phase = motion.phase ?? 0;
+  const mid = (min + max) * 0.5;
+  const amp = span * 0.5;
+
+  const angle = basket.motionPhase ?? phase;
+  const nextAngle = angle + angularSpeed * step;
+  basket.motionPhase = nextAngle;
+
+  const nextPos = mid + Math.sin(nextAngle) * amp;
+  const velocity = (nextPos - basket[axis]) / step;
+  basket[axis] = nextPos;
+
+  if (axis === 'x') {
+    basket.vx = velocity;
+    basket.vy = 0;
+  } else {
+    basket.vy = velocity;
+    basket.vx = 0;
+  }
+}
+
+/**
+ * Returns collision geometry for a basket at the given center coordinates.
+ */
+export function getBasketGeometry(basket, centerX = basket.x, centerY = basket.y) {
+  const rimY = centerY - basket.height * 0.14;
   const halfOuterRim = basket.width * 0.43;
   const innerMouthHalf = basket.width * 0.34;
   const bodyTop = rimY + 6;
-  const bodyBottom = basket.y + basket.height * 0.44;
+  const bodyBottom = centerY + basket.height * 0.44;
   const bodyHalfTop = basket.width * 0.39;
 
   return {
     rimY,
-    leftRim: { x: basket.x - halfOuterRim, y: rimY, r: 9 },
-    rightRim: { x: basket.x + halfOuterRim, y: rimY, r: 9 },
+    leftRim: { x: centerX - halfOuterRim, y: rimY, r: 9 },
+    rightRim: { x: centerX + halfOuterRim, y: rimY, r: 9 },
     innerMouthHalf,
     bodyTop,
     bodyBottom,
-    bodyLeft: basket.x - bodyHalfTop,
-    bodyRight: basket.x + bodyHalfTop,
+    bodyLeft: centerX - bodyHalfTop,
+    bodyRight: centerX + bodyHalfTop,
   };
 }
 
 /**
- * Resolves a circle-vs-circle bounce against a basket rim point.
+ * Resolves a circle-vs-circle bounce against a moving basket rim point,
+ * factoring in the basket's linear velocity for realistic momentum transfer.
  */
-function collideCirclePoint(body, pt, restitution) {
+function collideCircleMovingPoint(body, pt, basketVx, basketVy, restitution) {
   const dx = body.x - pt.x;
   const dy = body.y - pt.y;
   const dist = Math.hypot(dx, dy);
@@ -128,7 +228,10 @@ function collideCirclePoint(body, pt, restitution) {
   body.x += nx * overlap;
   body.y += ny * overlap;
 
-  const relVn = body.vx * nx + body.vy * ny;
+  const relVx = body.vx - basketVx;
+  const relVy = body.vy - basketVy;
+  const relVn = relVx * nx + relVy * ny;
+
   if (relVn < 0) {
     const impactSpeed = Math.abs(relVn);
     body.vx -= (1 + restitution) * relVn * nx;
@@ -141,61 +244,88 @@ function collideCirclePoint(body, pt, restitution) {
 }
 
 /**
- * Checks a flying fruit against a basket for:
- * 1. Clean mouth entry (catch)
- * 2. Rim lip deflection (rim bounce)
- * 3. Outer side wall deflection (side bounce)
+ * Accurate swept collision check between a moving fruit and a moving basket:
+ * 1. Swept mouth-plane crossing (interpolates both fruit & basket across step)
+ * 2. Relative-velocity left/right rim bumper deflection
+ * 3. Relative-velocity outer side-wall deflection (prevents horizontal tunneling)
  */
 export function resolveBasketCollision(body, basket, config = PHYSICS) {
-  const geom = getBasketGeometry(basket);
+  const bPrevX = basket.prevX ?? basket.x;
+  const bPrevY = basket.prevY ?? basket.y;
+  const bVx = basket.vx ?? 0;
+  const bVy = basket.vy ?? 0;
 
-  // 1. Check mouth crossing from above (downward flight inside inner opening)
-  const insideMouthX = Math.abs(body.x - basket.x) <= geom.innerMouthHalf;
-  const crossedMouthY =
-    body.vy > 0 && body.prevY <= geom.rimY + 14 && body.y >= geom.rimY - 6;
+  const prevGeom = getBasketGeometry(basket, bPrevX, bPrevY);
+  const geom = getBasketGeometry(basket, basket.x, basket.y);
 
-  if (insideMouthX && crossedMouthY) {
-    return { type: 'mouth', basket, mouthY: geom.rimY, impactSpeed: Math.hypot(body.vx, body.vy) };
+  // 1. Swept downward mouth crossing relative to the moving basket rim
+  const relPrevY = body.prevY - prevGeom.rimY;
+  const relCurrY = body.y - geom.rimY;
+  const relVy = body.vy - bVy;
+
+  if (relVy > 0 && relPrevY <= 12 && relCurrY >= -6) {
+    const denom = relCurrY - relPrevY;
+    const t = Math.abs(denom) > 0.0001 ? clamp(-relPrevY / denom, 0, 1) : 1;
+    const hitFruitX = body.prevX + (body.x - body.prevX) * t;
+    const hitBasketX = bPrevX + (basket.x - bPrevX) * t;
+    const hitMouthY = prevGeom.rimY + (geom.rimY - prevGeom.rimY) * t;
+
+    if (Math.abs(hitFruitX - hitBasketX) <= geom.innerMouthHalf) {
+      return {
+        type: 'mouth',
+        basket,
+        mouthY: hitMouthY,
+        hitX: hitFruitX,
+        offsetX: clamp(hitFruitX - hitBasketX, -basket.width * 0.24, basket.width * 0.24),
+        impactSpeed: Math.hypot(body.vx - bVx, relVy),
+      };
+    }
   }
 
-  // 2. Check left and right rim bumpers
+  // 2. Relative-velocity rim bumper collisions
   const rimHits = [geom.leftRim, geom.rightRim];
   for (const rim of rimHits) {
-    const res = collideCirclePoint(body, rim, config.RIM_RESTITUTION);
+    const res = collideCircleMovingPoint(body, rim, bVx, bVy, config.RIM_RESTITUTION);
     if (res?.hit) {
       return { type: 'rim', basket, impactSpeed: res.impactSpeed, x: rim.x, y: rim.y };
     }
   }
 
-  // 3. Check outer basket side walls so low horizontal shots deflect off the weave
+  // 3. Relative-velocity side wall collisions (including basket sweeping into the fruit)
   if (body.y + body.radius * 0.4 > geom.bodyTop && body.y - body.radius * 0.4 < geom.bodyBottom) {
-    const distLeft = Math.abs(body.x - geom.bodyLeft);
-    const distRight = Math.abs(body.x - geom.bodyRight);
+    const relPrevLeft = (body.prevX + body.radius) - prevGeom.bodyLeft;
+    const relCurrLeft = (body.x + body.radius) - geom.bodyLeft;
+    const relVx = body.vx - bVx;
 
-    if (body.prevX <= geom.bodyLeft && body.x + body.radius > geom.bodyLeft && body.vx > 0) {
+    if (relPrevLeft <= 8 && relCurrLeft >= 0 && relVx > 0) {
       body.x = geom.bodyLeft - body.radius;
-      const impactSpeed = Math.abs(body.vx);
-      body.vx = -impactSpeed * config.SIDE_RESTITUTION;
+      const impactSpeed = Math.abs(relVx);
+      body.vx = bVx - impactSpeed * config.SIDE_RESTITUTION;
       return { type: 'side', basket, impactSpeed, x: geom.bodyLeft, y: body.y };
     }
 
-    if (body.prevX >= geom.bodyRight && body.x - body.radius < geom.bodyRight && body.vx < 0) {
+    const relPrevRight = (body.prevX - body.radius) - prevGeom.bodyRight;
+    const relCurrRight = (body.x - body.radius) - geom.bodyRight;
+
+    if (relPrevRight >= -8 && relCurrRight <= 0 && relVx < 0) {
       body.x = geom.bodyRight + body.radius;
-      const impactSpeed = Math.abs(body.vx);
-      body.vx = impactSpeed * config.SIDE_RESTITUTION;
+      const impactSpeed = Math.abs(relVx);
+      body.vx = bVx + impactSpeed * config.SIDE_RESTITUTION;
       return { type: 'side', basket, impactSpeed, x: geom.bodyRight, y: body.y };
     }
 
-    // Fallback separation if fruit drifted into the lower body
+    // Fallback separation if fruit was overtaken by the basket lower wall
     if (body.x > geom.bodyLeft && body.x < geom.bodyRight && body.y > geom.bodyTop + 14) {
+      const distLeft = Math.abs(body.x - geom.bodyLeft);
+      const distRight = Math.abs(body.x - geom.bodyRight);
       if (distLeft < distRight) {
         body.x = geom.bodyLeft - body.radius;
-        body.vx = -Math.max(120, Math.abs(body.vx) * config.SIDE_RESTITUTION);
+        body.vx = Math.min(bVx - 120, bVx - Math.abs(relVx) * config.SIDE_RESTITUTION);
       } else {
         body.x = geom.bodyRight + body.radius;
-        body.vx = Math.max(120, Math.abs(body.vx) * config.SIDE_RESTITUTION);
+        body.vx = Math.max(bVx + 120, bVx + Math.abs(relVx) * config.SIDE_RESTITUTION);
       }
-      return { type: 'side', basket, impactSpeed: 180, x: body.x, y: body.y };
+      return { type: 'side', basket, impactSpeed: Math.max(150, Math.abs(relVx)), x: body.x, y: body.y };
     }
   }
 
