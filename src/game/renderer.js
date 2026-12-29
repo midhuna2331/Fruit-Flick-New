@@ -81,8 +81,8 @@ export class Renderer {
       onCustomRender,
     } = snapshot;
 
-    const isFactory = level.theme === 'factory' || level.theme === 'starlight';
-    const isStarlight = level.theme === 'starlight';
+    const isFactory = level.theme === 'factory';
+    const isMarket = level.theme === 'market';
     this.configureContext();
 
     // 1. Level-specific full-bleed cartoon background
@@ -95,17 +95,13 @@ export class Renderer {
       ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
     }
 
-    // Distinct twilight indigo atmospheric veil for Starlight Orchard (Level 3)
-    if (isStarlight) {
-      ctx.fillStyle = 'rgba(49, 16, 86, 0.36)';
-      ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
-    }
-
     ctx.fillStyle = state.status === GameState.PLAYING
       ? 'rgba(255, 251, 235, 0.02)'
       : isFactory
         ? 'rgba(15, 23, 42, 0.24)'
-        : 'rgba(61, 31, 14, 0.14)';
+        : isMarket
+          ? 'rgba(61, 31, 14, 0.12)'
+          : 'rgba(61, 31, 14, 0.14)';
     ctx.fillRect(0, 0, viewport.viewWidth, viewport.viewHeight);
 
     // 2. Virtual world space (1280 x 720 safe playfield) with micro screen shake
@@ -121,6 +117,15 @@ export class Renderer {
     // Animated factory gears on the back wall
     if (isFactory) {
       this.renderFactoryGears(ctx, worldTime);
+    }
+
+    // Market stall shelves & striped awnings behind organized stall baskets
+    if (isMarket) {
+      for (const basket of baskets) {
+        if (basket.stall) {
+          this.renderMarketStall(ctx, basket, bounds);
+        }
+      }
     }
 
     // Conveyor rails & vertical hydraulic lift columns behind moving baskets
@@ -141,11 +146,11 @@ export class Renderer {
       this.renderMenuShowcase(ctx, level, worldTime);
     }
 
-    // Launch pedestal / multiple industrial launch decks
+    // Launch pedestal / multiple industrial launch decks / center market stand
     if (state.status !== GameState.MENU) {
-      this.renderLaunchPoints(ctx, launchPoints, activePadIndex, nextPadIndex, bounds, fruit, isFactory);
+      this.renderLaunchPoints(ctx, launchPoints, activePadIndex, nextPadIndex, bounds, fruit, isFactory, isMarket);
       if (nextFruitKey) {
-        this.renderNextFruitBadge(ctx, launchAnchor, nextFruitKey, isFactory);
+        this.renderNextFruitBadge(ctx, launchAnchor, nextFruitKey, isFactory, isMarket);
       }
     }
 
@@ -377,18 +382,123 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderLaunchPoints(ctx, launchPoints, activePadIndex, nextPadIndex, bounds, fruit, isFactory) {
+  renderMarketStall(ctx, basket, bounds) {
+    const shelfY = basket.y + basket.height * 0.42;
+    const shelfW = basket.width + 34;
+    const shelfLeft = basket.x - shelfW * 0.5;
+    const awningTopY = basket.y - basket.height * 0.96;
+    const awningColor = basket.awningColor || basket.accent;
+
+    ctx.save();
+    // Wooden vertical legs down to cobblestone floor
+    ctx.fillStyle = '#9c5a27';
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 4;
+    ctx.fillRect(shelfLeft + 10, shelfY, 12, Math.max(12, bounds.ground - shelfY + 6));
+    ctx.strokeRect(shelfLeft + 10, shelfY, 12, Math.max(12, bounds.ground - shelfY + 6));
+    ctx.fillRect(shelfLeft + shelfW - 22, shelfY, 12, Math.max(12, bounds.ground - shelfY + 6));
+    ctx.strokeRect(shelfLeft + shelfW - 22, shelfY, 12, Math.max(12, bounds.ground - shelfY + 6));
+
+    // Wooden awning poles behind upper basket
+    ctx.fillStyle = '#b47136';
+    ctx.fillRect(shelfLeft + 12, awningTopY + 18, 9, shelfY - awningTopY - 18);
+    ctx.strokeRect(shelfLeft + 12, awningTopY + 18, 9, shelfY - awningTopY - 18);
+    ctx.fillRect(shelfLeft + shelfW - 21, awningTopY + 18, 9, shelfY - awningTopY - 18);
+    ctx.strokeRect(shelfLeft + shelfW - 21, awningTopY + 18, 9, shelfY - awningTopY - 18);
+
+    // Thick wooden display counter shelf under the basket
+    ctx.fillStyle = '#d48c38';
+    ctx.beginPath();
+    ctx.roundRect(shelfLeft - 6, shelfY - 4, shelfW + 12, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute striped scalloped market awning overhead (leaves plenty of drop clearance!)
+    const stripes = 5;
+    const stripeW = (shelfW + 16) / stripes;
+    const aLeft = shelfLeft - 8;
+    for (let i = 0; i < stripes; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? awningColor : '#fff9eb';
+      ctx.beginPath();
+      ctx.roundRect(aLeft + i * stripeW, awningTopY - 16, stripeW, 24, [6, 6, 12, 12]);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  renderLaunchPoints(ctx, launchPoints, activePadIndex, nextPadIndex, bounds, fruit, isFactory, isMarket) {
     for (let i = 0; i < launchPoints.length; i += 1) {
       const pt = launchPoints[i];
       const isActive = i === activePadIndex;
       const isNext = i === nextPadIndex && launchPoints.length > 1;
 
-      if (!isFactory) {
+      if (isMarket) {
+        this.renderMarketLaunchPad(ctx, pt, bounds, fruit, isActive);
+      } else if (!isFactory) {
         this.renderOrchardLaunchPad(ctx, pt, bounds, fruit, isActive);
       } else {
         this.renderFactoryLaunchPad(ctx, pt, bounds, fruit, isActive, isNext);
       }
     }
+  }
+
+  renderMarketLaunchPad(ctx, anchor, bounds, fruit, isActive) {
+    const platY = anchor.y + 38;
+    const groundY = bounds.ground + 6;
+
+    ctx.save();
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(61, 31, 14, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(anchor.x, groundY, 64, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Festive wooden market stand base
+    ctx.fillStyle = '#d48c38';
+    ctx.strokeStyle = CARTOON_PALETTE.outline;
+    ctx.lineWidth = 4;
+    ctx.fillRect(anchor.x - 24, platY + 12, 48, groundY - platY - 10);
+    ctx.strokeRect(anchor.x - 24, platY + 12, 48, groundY - platY - 10);
+
+    // Striped top cap
+    ctx.fillStyle = '#ec4899';
+    ctx.beginPath();
+    ctx.roundRect(anchor.x - 58, platY, 116, 20, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff9eb';
+    ctx.font = '900 11px "Trebuchet MS", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('◄  PLAZA  ►', anchor.x, platY + 11);
+
+    // Center slingshot forks
+    const postTopY = anchor.y + 8;
+    ctx.fillStyle = '#9c5a27';
+    ctx.beginPath();
+    ctx.moveTo(anchor.x - 10, platY);
+    ctx.lineTo(anchor.x - 28, postTopY - 22);
+    ctx.lineTo(anchor.x - 14, postTopY - 26);
+    ctx.lineTo(anchor.x, platY - 12);
+    ctx.lineTo(anchor.x + 14, postTopY - 26);
+    ctx.lineTo(anchor.x + 28, postTopY - 22);
+    ctx.lineTo(anchor.x + 10, platY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    if (isActive && fruit.phase === 'ready') {
+      const pulse = (Math.sin(performance.now() * 0.0055) + 1) * 0.5;
+      ctx.strokeStyle = `rgba(255, 249, 235, ${0.48 + pulse * 0.42})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(anchor.x, anchor.y, fruit.radius + 12 + pulse * 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   renderOrchardLaunchPad(ctx, anchor, bounds, fruit, isActive) {
@@ -514,12 +624,12 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderNextFruitBadge(ctx, anchor, nextFruitKey, isFactory) {
+  renderNextFruitBadge(ctx, anchor, nextFruitKey, isFactory, isMarket) {
     const { image } = this.assets.getFruit(nextFruitKey);
     if (!image) return;
 
-    const x = isFactory ? 84 : anchor.x - 94;
-    const y = isFactory ? 560 : anchor.y + 88;
+    const x = isMarket ? anchor.x : isFactory ? 84 : anchor.x - 94;
+    const y = isMarket ? 44 : isFactory ? 560 : anchor.y + 88;
 
     ctx.save();
     ctx.fillStyle = 'rgba(255, 249, 235, 0.94)';
@@ -838,29 +948,35 @@ export class Renderer {
     const totalW = widths.reduce((sum, w) => sum + w, 0) + gap * (items.length - 1);
     let x = (viewport.virtualWidth - totalW) * 0.5;
     const y = 36;
+    const hasMarketNext = items.some((c) => c.id === 'direction');
+    if (hasMarketNext) {
+      // Shift slightly lower so center NEXT badge stays completely clear
+      x = Math.max(24, x);
+    }
 
     items.forEach((item, i) => {
       const w = widths[i];
       const h = 26;
+      const cy = hasMarketNext ? 104 : y;
       const pulse = item.id === 'moving' ? 0.88 + Math.sin(time * 4.2) * 0.12 : 1;
 
       ctx.globalAlpha = pulse;
-      ctx.fillStyle = 'rgba(20, 48, 58, 0.88)';
+      ctx.fillStyle = hasMarketNext ? 'rgba(61, 31, 14, 0.82)' : 'rgba(20, 48, 58, 0.88)';
       ctx.strokeStyle = CARTOON_PALETTE.outline;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(x, y - h * 0.5, w, h, 999);
+      ctx.roundRect(x, cy - h * 0.5, w, h, 999);
       ctx.fill();
       ctx.stroke();
 
       // Indicator dot
       ctx.fillStyle = item.color;
       ctx.beginPath();
-      ctx.arc(x + 12, y, 4.5, 0, Math.PI * 2);
+      ctx.arc(x + 12, cy, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#fff9eb';
-      ctx.fillText(item.label, x + w * 0.5 + 5, y + 1);
+      ctx.fillText(item.label, x + w * 0.5 + 5, cy + 1);
       x += w + gap;
     });
 

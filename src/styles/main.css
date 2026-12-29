@@ -354,9 +354,9 @@ body {
   border-bottom-color: #facc15;
 }
 
-.app[data-theme="starlight"] .hud {
-  background: linear-gradient(180deg, #3b0764, #1e1b4b);
-  border-bottom-color: #c084fc;
+.app[data-theme="market"] .hud {
+  background: linear-gradient(180deg, #fbcfe8, #fde68a);
+  border-bottom-color: var(--outline);
 }
 
 .app[data-theme="factory"] .level-tag {
@@ -364,9 +364,9 @@ body {
   color: #3d1f0e;
 }
 
-.app[data-theme="starlight"] .level-tag {
-  background: #e9d5ff;
-  color: #3b0764;
+.app[data-theme="market"] .level-tag {
+  background: #fce7f3;
+  color: #9d174d;
 }
 
 .menu-top-row {

@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="marketSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="48%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#fdba74" />
+    </linearGradient>
+    <linearGradient id="plazaFloor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5d0a9" />
+      <stop offset="100%" stop-color="#d49c6a" />
+    </linearGradient>
+    <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Warm sunny bazaar sky -->
+  <rect width="1280" height="720" fill="url(#marketSky)" />
+
+  <!-- Soft distant clouds -->
+  <g fill="#fffbeb" opacity="0.88">
+    <g transform="translate(220,108)">
+      <ellipse cx="0" cy="14" rx="64" ry="20" />
+      <circle cx="-26" cy="2" r="22" />
+      <circle cx="8" cy="-8" r="28" />
+      <circle cx="38" cy="4" r="19" />
+    </g>
+    <g transform="translate(640,86) scale(0.92)">
+      <ellipse cx="0" cy="14" rx="70" ry="20" />
+      <circle cx="-28" cy="2" r="22" />
+      <circle cx="6" cy="-8" r="30" />
+      <circle cx="40" cy="4" r="20" />
+    </g>
+    <g transform="translate(1050,118) scale(0.84)">
+      <ellipse cx="0" cy="14" rx="60" ry="20" />
+      <circle cx="-24" cy="2" r="21" />
+      <circle cx="8" cy="-6" r="26" />
+      <circle cx="34" cy="6" r="18" />
+    </g>
+  </g>
+
+  <!-- Distant pastel village buildings (framing left, center & right) -->
+  <g stroke="#3d1f0e" stroke-width="4" stroke-linejoin="round">
+    <!-- Far left coral shop -->
+    <rect x="-10" y="250" width="190" height="386" rx="10" fill="#fca5a5" opacity="0.7" />
+    <rect x="34" y="294" width="44" height="58" rx="8" fill="#fef3c7" opacity="0.85" />
+    <rect x="102" y="294" width="44" height="58" rx="8" fill="#fef3c7" opacity="0.85" />
+
+    <!-- Mid-left butter yellow townhouse -->
+    <rect x="190" y="310" width="210" height="326" rx="10" fill="#fde68a" opacity="0.75" />
+    <path d="M180 315 L295 258 L410 315 Z" fill="#f97316" opacity="0.8" />
+    <rect x="230" y="352" width="40" height="54" rx="8" fill="#e0f2fe" opacity="0.85" />
+    <rect x="320" y="352" width="40" height="54" rx="8" fill="#e0f2fe" opacity="0.85" />
+
+    <!-- Center mint town hall arch -->
+    <rect x="440" y="350" width="400" height="286" rx="14" fill="#a7f3d0" opacity="0.68" />
+    <path d="M565 636 V490 A75 75 0 0 1 715 490 V636 Z" fill="#fde68a" opacity="0.55" />
+    <circle cx="640" cy="400" r="24" fill="#fff9eb" />
+    <line x1="640" y1="400" x2="640" y2="386" stroke-width="3" />
+    <line x1="640" y1="400" x2="651" y2="404" stroke-width="3" />
+
+    <!-- Mid-right lavender townhouse -->
+    <rect x="880" y="305" width="210" height="331" rx="10" fill="#ddd6fe" opacity="0.75" />
+    <path d="M870 310 L985 254 L1100 310 Z" fill="#ec4899" opacity="0.75" />
+    <rect x="920" y="348" width="40" height="54" rx="8" fill="#fef9c3" opacity="0.85" />
+    <rect x="1010" y="348" width="40" height="54" rx="8" fill="#fef9c3" opacity="0.85" />
+
+    <!-- Far right mint shop -->
+    <rect x="1100" y="246" width="190" height="390" rx="10" fill="#99f6e4" opacity="0.7" />
+    <rect x="1136" y="294" width="44" height="58" rx="8" fill="#fef3c7" opacity="0.85" />
+    <rect x="1202" y="294" width="44" height="58" rx="8" fill="#fef3c7" opacity="0.85" />
+  </g>
+
+  <!-- Overhead festival bunting garland (left to center to right) -->
+  <path d="M-10 72 Q320 148 640 82 Q960 148 1290 72" fill="none" stroke="#3d1f0e" stroke-width="4" />
+  <g stroke="#3d1f0e" stroke-width="3" stroke-linejoin="round">
+    <polygon points="60,88 94,95 72,126" fill="#ef4444" />
+    <polygon points="130,104 166,110 144,142" fill="#facc15" />
+    <polygon points="205,114 241,118 220,150" fill="#22c55e" />
+    <polygon points="282,118 318,118 300,151" fill="#ec4899" />
+    <polygon points="360,115 396,112 380,145" fill="#fb923c" />
+    <polygon points="440,108 476,102 462,135" fill="#a855f7" />
+    <polygon points="520,96 556,90 542,124" fill="#38bdf8" />
+
+    <polygon points="724,90 760,96 738,124" fill="#ef4444" />
+    <polygon points="804,102 840,108 818,136" fill="#facc15" />
+    <polygon points="884,112 920,115 900,145" fill="#22c55e" />
+    <polygon points="962,118 998,118 980,151" fill="#ec4899" />
+    <polygon points="1039,118 1075,114 1060,150" fill="#fb923c" />
+    <polygon points="1114,110 1150,104 1136,142" fill="#a855f7" />
+    <polygon points="1186,95 1220,88 1208,126" fill="#38bdf8" />
+  </g>
+
+  <!-- Hanging paper lanterns with warm glow -->
+  <g>
+    <circle cx="480" cy="158" r="34" fill="url(#lanternGlow)" />
+    <line x1="480" y1="100" x2="480" y2="142" stroke="#3d1f0e" stroke-width="3" />
+    <ellipse cx="480" cy="158" rx="14" ry="18" fill="#fb923c" stroke="#3d1f0e" stroke-width="3.5" />
+
+    <circle cx="800" cy="158" r="34" fill="url(#lanternGlow)" />
+    <line x1="800" y1="100" x2="800" y2="142" stroke="#3d1f0e" stroke-width="3" />
+    <ellipse cx="800" cy="158" rx="14" ry="18" fill="#f43f5e" stroke="#3d1f0e" stroke-width="3.5" />
+  </g>
+
+  <!-- Decorative wooden market crates in background corners -->
+  <g stroke="#3d1f0e" stroke-width="3.5" fill="#d99b52">
+    <rect x="44" y="592" width="66" height="44" rx="5" />
+    <line x1="44" y1="614" x2="110" y2="614" />
+    <rect x="1170" y="592" width="66" height="44" rx="5" />
+    <line x1="1170" y1="614" x2="1236" y2="614" />
+  </g>
+
+  <!-- Warm sunlit cobblestone bazaar floor -->
+  <rect x="0" y="636" width="1280" height="84" fill="url(#plazaFloor)" stroke="#3d1f0e" stroke-width="5" />
+  <!-- Curbstone trim -->
+  <rect x="0" y="636" width="1280" height="16" fill="#fef3c7" stroke="#3d1f0e" stroke-width="3.5" />
+  <!-- Rounded cobblestones -->
+  <g fill="#e8ba8a" stroke="#b07a49" stroke-width="2.5" opacity="0.72">
+    <rect x="26" y="662" width="68" height="22" rx="8" />
+    <rect x="112" y="662" width="76" height="22" rx="8" />
+    <rect x="208" y="662" width="62" height="22" rx="8" />
+    <rect x="292" y="662" width="84" height="22" rx="8" />
+    <rect x="396" y="662" width="70" height="22" rx="8" />
+    <rect x="488" y="662" width="78" height="22" rx="8" />
+    <rect x="588" y="662" width="68" height="22" rx="8" />
+    <rect x="676" y="662" width="84" height="22" rx="8" />
+    <rect x="780" y="662" width="70" height="22" rx="8" />
+    <rect x="870" y="662" width="80" height="22" rx="8" />
+    <rect x="970" y="662" width="66" height="22" rx="8" />
+    <rect x="1056" y="662" width="82" height="22" rx="8" />
+    <rect x="1158" y="662" width="90" height="22" rx="8" />
+
+    <rect x="62" y="692" width="74" height="20" rx="8" />
+    <rect x="160" y="692" width="66" height="20" rx="8" />
+    <rect x="248" y="692" width="86" height="20" rx="8" />
+    <rect x="358" y="692" width="72" height="20" rx="8" />
+    <rect x="454" y="692" width="80" height="20" rx="8" />
+    <rect x="556" y="692" width="74" height="20" rx="8" />
+    <rect x="652" y="692" width="84" height="20" rx="8" />
+    <rect x="760" y="692" width="70" height="20" rx="8" />
+    <rect x="854" y="692" width="84" height="20" rx="8" />
+    <rect x="960" y="692" width="68" height="20" rx="8" />
+    <rect x="1050" y="692" width="88" height="20" rx="8" />
+  </g>
+</svg>

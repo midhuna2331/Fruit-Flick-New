@@ -21,8 +21,12 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Match **5** fruits in **9 shots** & **55 seconds** (`+15` match, `+5` moving bonus, `+10` bank bonus, `+5 × streak`)
    - **Objectives & Star Rewards**: 1★ Match 5 · 2★ Score `120+` or Accuracy `65%+` · 3★ Both — completing Level 2 automatically unlocks **Level 3**
 
-3. **Starlight Orchard** (Level 3 — unlocks after completing Level 2)
-   - Twilight indigo factory finale: match **6** fruits in **8 shots** & **50 seconds** with faster moving tracks and hazards (`targetScore: 165`, `targetAccuracy: 75%`)
+3. **Colorful Fruit Market** (Level 3 — unlocks after completing Level 2)
+   - Festive sunlit town-square bazaar background with striped bunting, pastel shops, hanging lanterns & cobblestone plaza
+   - Unique **center-stage bi-directional launch stand** (`PLAZA`) firing both **left and right**
+   - 4 organized matching stall baskets under color-coded striped awnings: **APPLES**, **ORANGES**, **MELONS**, and **BANANAS**
+   - Patrolling overhead **SIGN** barrier (`x: 485..795`)
+   - Match **7** fruits in **12 shots** & **70 seconds** (`targetScore: 175`, `targetAccuracy: 70%`)
 
 ## Controls
 
