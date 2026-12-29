@@ -342,6 +342,60 @@ export function resolveBasketCollision(body, basket, config = PHYSICS) {
  * - 'pulse': fast burst across the lane followed by a brief readable hold
  */
 export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1) {
+  // Rotating barrier support ('continuous' 360° spin or 'swing' bounded oscillation)
+  if (obstacle.type === 'rotator') {
+    obstacle.prevX = obstacle.x;
+    obstacle.prevY = obstacle.y;
+    obstacle.prevRotation = obstacle.rotation ?? obstacle.initialAngle ?? 0;
+    obstacle.vx = 0;
+    obstacle.vy = 0;
+
+    const baseSpeed = Math.max(0, obstacle.angularSpeed ?? obstacle.spinSpeed ?? 1.6);
+    const speed = baseSpeed * speedMultiplier;
+    const mode = obstacle.rotationMode ?? 'continuous';
+    let dir = obstacle.rotationDir ?? (obstacle.direction >= 0 ? 1 : -1);
+    let angle = obstacle.prevRotation;
+
+    if (mode === 'swing') {
+      const minA = Number.isFinite(obstacle.minAngle) ? obstacle.minAngle : -Math.PI * 0.45;
+      const maxA = Number.isFinite(obstacle.maxAngle) ? obstacle.maxAngle : Math.PI * 0.45;
+      const lo = Math.min(minA, maxA);
+      const hi = Math.max(minA, maxA);
+      const span = Math.max(0.05, hi - lo);
+      const easeZone = Math.min(0.28, span * 0.25);
+
+      const distAhead = dir > 0 ? Math.max(0, hi - angle) : Math.max(0, angle - lo);
+      let ease = 1;
+      if (easeZone > 0 && distAhead < easeZone) {
+        const t = clamp(distAhead / easeZone, 0, 1);
+        ease = 0.25 + 0.75 * (t * t * (3 - 2 * t));
+      }
+
+      angle += dir * speed * ease * step;
+      if (angle >= hi) {
+        angle = hi - Math.min(span, angle - hi);
+        dir = -1;
+      } else if (angle <= lo) {
+        angle = lo + Math.min(span, lo - angle);
+        dir = 1;
+      }
+      angle = clamp(angle, lo, hi);
+      obstacle.rotationDir = dir;
+    } else {
+      angle += dir * speed * step;
+      obstacle.rotationDir = dir;
+    }
+
+    obstacle.angularVel = (angle - obstacle.prevRotation) / Math.max(step, 1 / 120);
+    obstacle.rotation = angle;
+    obstacle.patternHold = false;
+
+    if (obstacle.hitTimer > 0) {
+      obstacle.hitTimer = Math.max(0, obstacle.hitTimer - step);
+    }
+    return;
+  }
+
   const pattern = obstacle.pattern || obstacle.motion?.pattern || 'patrol';
 
   if (obstacle.motion && pattern === 'wave') {
@@ -402,7 +456,113 @@ export function stepObstacleMotion(obstacle, step, time = 0, speedMultiplier = 1
  * - 'barrier': rounded AABB bounce with momentum transfer from moving gate
  * - 'hazard': circle-vs-circle danger hit trigger
  */
+/**
+ * Accurate Circle vs Oriented Bounding Box (OBB) collision for rotating barriers.
+ * Includes exact tangential velocity deflection from the spinning arm so tip hits
+ * fling fruits much more dynamically than hits near the center pivot.
+ */
+export function resolveRotatorCollision(body, obstacle, config = PHYSICS) {
+  const angle = obstacle.rotation ?? 0;
+  const omega = obstacle.angularVel ?? 0;
+  const halfW = (obstacle.width ?? 130) * 0.5;
+  const halfH = (obstacle.height ?? 20) * 0.5;
+
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
+  // Transform fruit center into barrier's local unrotated space
+  const relX = body.x - obstacle.x;
+  const relY = body.y - obstacle.y;
+  const localX = relX * cos + relY * sin;
+  const localY = -relX * sin + relY * cos;
+
+  const closestLocalX = clamp(localX, -halfW, halfW);
+  const closestLocalY = clamp(localY, -halfH, halfH);
+
+  const dxLocal = localX - closestLocalX;
+  const dyLocal = localY - closestLocalY;
+  const dist = Math.hypot(dxLocal, dyLocal);
+
+  if (dist >= body.radius) {
+    return null;
+  }
+
+  let nxLocal = 0;
+  let nyLocal = 0;
+  let overlap = 0;
+
+  if (dist < 0.0001) {
+    const penX = halfW - Math.abs(localX);
+    const penY = halfH - Math.abs(localY);
+    if (penX < penY) {
+      nxLocal = localX >= 0 ? 1 : -1;
+      overlap = penX + body.radius;
+    } else {
+      nyLocal = localY >= 0 ? 1 : -1;
+      overlap = penY + body.radius;
+    }
+  } else {
+    nxLocal = dxLocal / dist;
+    nyLocal = dyLocal / dist;
+    overlap = body.radius - dist;
+  }
+
+  // Transform normal and contact point back into world space
+  const nx = nxLocal * cos - nyLocal * sin;
+  const ny = nxLocal * sin + nyLocal * cos;
+  const contactX = obstacle.x + closestLocalX * cos - closestLocalY * sin;
+  const contactY = obstacle.y + closestLocalX * sin + closestLocalY * cos;
+
+  // Separate fruit cleanly outside the rotating arm
+  body.x += nx * (overlap + 0.6);
+  body.y += ny * (overlap + 0.6);
+
+  // Exact tangential velocity of the spinning barrier at the contact point: v = omega x r
+  const armX = contactX - obstacle.x;
+  const armY = contactY - obstacle.y;
+  const armVx = -omega * armY;
+  const armVy = omega * armX;
+  const tangentialSpeed = Math.hypot(armVx, armVy);
+
+  const relVx = body.vx - armVx;
+  const relVy = body.vy - armVy;
+  const relVn = relVx * nx + relVy * ny;
+  const restitution = obstacle.restitution ?? config.BARRIER_RESTITUTION;
+  const impactSpeed = Math.abs(relVn);
+
+  if (relVn < 0) {
+    body.vx -= (1 + restitution) * relVn * nx;
+    body.vy -= (1 + restitution) * relVn * ny;
+    // Slight angular kick imparted by the rotating surface
+    body.angularVel = clamp(
+      body.angularVel * 0.5 + (omega * 0.8 + body.vx * config.LAUNCH_SPIN_FACTOR),
+      -12,
+      12
+    );
+  } else {
+    // If rotating blade swept forward from behind, impart tangential nudge
+    body.vx += armVx * 0.55;
+    body.vy += armVy * 0.55;
+  }
+
+  return {
+    type: 'barrier',
+    subType: 'rotator',
+    obstacle,
+    x: contactX,
+    y: contactY,
+    nx,
+    ny,
+    impactSpeed: Math.max(impactSpeed, tangentialSpeed * 0.7, 150),
+    tangentialSpeed,
+  };
+}
+
 export function resolveObstacleCollision(body, obstacle, config = PHYSICS) {
+  if (obstacle.type === 'rotator') {
+    return resolveRotatorCollision(body, obstacle, config);
+  }
+
   const oVx = obstacle.vx ?? 0;
   const oVy = obstacle.vy ?? 0;
 

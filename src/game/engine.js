@@ -297,6 +297,29 @@ export class GameEngine {
     this.renderFrame();
   }
 
+  setObstacleAngularSpeed(obstacleId, radPerSec) {
+    const obs = this.obstacles.find((o) => o.id === obstacleId && o.type === 'rotator');
+    if (!obs) return false;
+    obs.angularSpeed = Math.max(0, Number(radPerSec) || 0);
+    return true;
+  }
+
+  setObstacleDirection(obstacleId, direction) {
+    const obs = this.obstacles.find((o) => o.id === obstacleId && o.type === 'rotator');
+    if (!obs) return false;
+    obs.rotationDir = direction >= 0 ? 1 : -1;
+    return true;
+  }
+
+  setObstacleAngleBounds(obstacleId, minAngle, maxAngle) {
+    const obs = this.obstacles.find((o) => o.id === obstacleId && o.type === 'rotator');
+    if (!obs) return false;
+    obs.rotationMode = 'swing';
+    obs.minAngle = Math.min(minAngle, maxAngle);
+    obs.maxAngle = Math.max(minAngle, maxAngle);
+    return true;
+  }
+
   updateBasketMotion(step, time) {
     for (const b of this.baskets) {
       stepBasketMotion(b, step, time, this.basketSpeedMultiplier);
@@ -312,14 +335,16 @@ export class GameEngine {
       pattern: activePattern,
       motionDir: def.motion?.direction >= 0 ? 1 : -1,
       motionPhase: def.motion?.phase ?? 0,
+      rotationDir: def.direction >= 0 ? 1 : -1,
+      angularVel: 0,
       holdTimer: 0,
       patternHold: false,
       prevX: def.x,
       prevY: def.y,
       vx: 0,
       vy: 0,
-      rotation: 0,
-      prevRotation: 0,
+      rotation: def.initialAngle ?? 0,
+      prevRotation: def.initialAngle ?? 0,
       hitTimer: 0,
       scaleX: 1,
       scaleY: 1,

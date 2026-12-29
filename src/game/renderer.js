@@ -252,7 +252,7 @@ export class Renderer {
     // 3. Optional debug telemetry HUD
     if (debug.enabled) {
       viewport.applyScreenTransform(ctx);
-      this.renderDebugHud(ctx, viewport, level, state, fruit, baskets, aim, input, debug);
+      this.renderDebugHud(ctx, viewport, level, state, fruit, baskets, obstacles, aim, input, debug);
     }
   }
 
@@ -1210,6 +1210,45 @@ export class Renderer {
   }
 
   renderObstacleTrack(ctx, obs) {
+    if (obs.type === 'rotator') {
+      const r = obs.width * 0.5 + 8;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.setLineDash([7, 7]);
+      ctx.lineWidth = 3;
+
+      if (obs.rotationMode === 'swing' && Number.isFinite(obs.minAngle) && Number.isFinite(obs.maxAngle)) {
+        // Draw explicit swing rotation boundary pie-arc on both ends of the blade
+        const lo = Math.min(obs.minAngle, obs.maxAngle);
+        const hi = Math.max(obs.minAngle, obs.maxAngle);
+        ctx.beginPath();
+        ctx.arc(obs.x, obs.y, r, lo, hi);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(obs.x, obs.y, r, lo + Math.PI, hi + Math.PI);
+        ctx.stroke();
+
+        // Crisp boundary stop pegs
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = CARTOON_PALETTE.outline;
+        ctx.lineWidth = 2.5;
+        for (const a of [lo, hi, lo + Math.PI, hi + Math.PI]) {
+          ctx.beginPath();
+          ctx.arc(obs.x + Math.cos(a) * r, obs.y + Math.sin(a) * r, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        // Full 360° dashed rotation envelope
+        ctx.beginPath();
+        ctx.arc(obs.x, obs.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
     if (!obs.motion) return;
     const { axis, min, max } = obs.motion;
 
@@ -1259,6 +1298,90 @@ export class Renderer {
     const y = obs.prevY + (obs.y - obs.prevY) * alpha;
     const rot = obs.prevRotation + (obs.rotation - obs.prevRotation) * alpha;
     const img = this.assets?.get(obs.spriteKey);
+
+    if (obs.type === 'rotator') {
+      const halfW = obs.width * 0.5;
+      const halfH = obs.height * 0.5;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(obs.scaleX, obs.scaleY);
+
+      // Drop shadow
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+      ctx.beginPath();
+      ctx.roundRect(-halfW, -halfH + 6, obs.width, obs.height, halfH);
+      ctx.fill();
+      ctx.restore();
+
+      // Armored steel rotating paddle body
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.roundRect(-halfW, -halfH, obs.width, obs.height, halfH);
+      ctx.fill();
+      ctx.stroke();
+
+      // Alternating yellow-amber caution bands along the blade
+      ctx.fillStyle = '#facc15';
+      for (const sx of [-halfW + 18, halfW - 36]) {
+        ctx.beginPath();
+        ctx.roundRect(sx, -halfH + 4, 18, obs.height - 8, 4);
+        ctx.fill();
+      }
+
+      // Rounded brass tip bumper caps
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(-halfW + 8, 0, halfH - 2, 0, Math.PI * 2);
+      ctx.arc(halfW - 8, 0, halfH - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright impact flash on fruit deflection
+      if (obs.hitTimer > 0) {
+        ctx.globalAlpha = Math.min(0.75, obs.hitTimer * 3.8);
+        ctx.fillStyle = '#fff9eb';
+        ctx.beginPath();
+        ctx.roundRect(-halfW, -halfH, obs.width, obs.height, halfH);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Center bolted pivot hub
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Subtle directional spin arrow (↻ CW / ↺ CCW) beside the hub
+      const dir = obs.rotationDir >= 0 ? 1 : -1;
+      const arrow = dir > 0 ? '↻' : '↺';
+      ctx.save();
+      ctx.font = '900 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = CARTOON_PALETTE.outline;
+      ctx.lineWidth = 4;
+      const ay = y - (obs.width * 0.5 + 22);
+      ctx.strokeText(arrow, x, ay);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(arrow, x, ay);
+      ctx.restore();
+      return;
+    }
 
     if (obs.type === 'hazard') {
       // Subtle pulsing danger halo & warning triangle indicator around spinning saw
@@ -1479,7 +1602,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderDebugHud(ctx, viewport, level, state, fruit, baskets, aim, input, debug) {
+  renderDebugHud(ctx, viewport, level, state, fruit, baskets, obstacles, aim, input, debug) {
     const speed = Math.hypot(fruit.vx, fruit.vy);
     const lines = [
       `Level: ${level.shortName} | Goal: ${state.matches}/${state.targetMatches} | Phase: ${fruit.phase.toUpperCase()}`,
@@ -1496,6 +1619,16 @@ export class Renderer {
       lines.push(
         `Basket ${b.label}: ${b.motion.axis}=${b[b.motion.axis].toFixed(0)} [${b.motion.min}..${b.motion.max}] v=${v.toFixed(0)}px/s`
       );
+    }
+
+    if (Array.isArray(obstacles)) {
+      for (const o of obstacles) {
+        if (o.type !== 'rotator') continue;
+        const deg = Math.round(((o.rotation ?? 0) * 180) / Math.PI);
+        lines.push(
+          `Rotator ${o.label}: ${deg}° (${o.rotationMode}) w=${(o.angularVel ?? 0).toFixed(2)}rad/s`
+        );
+      }
     }
 
     const padX = 12;

@@ -13,7 +13,7 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Distinct cartoon factory background with skylights, brass pipes, spinning gears, and caution floor
    - 3 non-overlapping moving baskets: upper & lower counter-moving **conveyor rails** (`APPLES`, `ORANGES`) plus a right-side vertical **hydraulic lift** (`MELONS`)
    - 2 alternating launch decks (**DECK A** lower platform & **DECK B** suspended crane deck)
-   - Moving vertical **bumper barrier gate** (`CLANG!` bounce & recoil) and patrolling spinning **saw hazard** (`SPLAT!` impact, screen shake & hitstop)
+   - Moving vertical **bumper barrier gate** (`CLANG!` bounce & recoil), patrolling spinning **saw hazard** (`SPLAT!` impact, screen shake & hitstop), and bounded **swinging rotating barrier** (`SWING`)
    - Balanced randomized 3-fruit spawning (`apple`, `orange`, `watermelon`) with no back-to-back repeats
    - Visual challenge indicators (`SPEED 1.0×`, `PATROL`/`WAVE`/`PULSE`, `DECK 1/2`, `3 FRUITS`) and live basket motion chevrons
    - Adjustable speed / difficulty presets (**Normal `1.0×`**, **Fast `1.35×`**, **Turbo `1.7×`**) switching basket speed, obstacle patterns, and score multipliers
@@ -33,7 +33,7 @@ HTML/CSS/JS cartoon fruit-flicking game featuring the **Fruit Garden Tutorial** 
    - Charred-slate & crimson industrial foundry with glowing furnace vents, animated rotating red siren cones, rising steam wisps, and drifting embers
    - 3 **smaller, faster moving baskets** (`138×84` / `134×82`: `APPLES`, `ORANGES`, `BERRIES`)
    - 2 staggered launch decks (`FORGE A` low floor & `FORGE B` high catwalk)
-   - 4 strategically positioned obstacles: twin counter-moving barrier gates (`GATE 1`, `GATE 2`), mid-corridor sweeping saw (`SAW 1`), and vertical right-flank guard saw (`SAW 2`)
+   - 5 strategically positioned obstacles: twin counter-moving barrier gates (`GATE 1`, `GATE 2`), mid-corridor sweeping saw (`SAW 1`), vertical right-flank guard saw (`SAW 2`), and continuous **rotating paddle barrier** (`SPINNER`)
    - Hazard warning triangle indicators & `SMALL BASKETS` / `SPEED` / `PATTERN` / `FORGE 1/2` chips
    - Match **5** fruits in **10 shots** & **60 seconds** (`targetScore: 850`, `targetAccuracy: 70%`)
 
